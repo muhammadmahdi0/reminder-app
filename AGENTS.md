@@ -16,6 +16,11 @@
 শুধু Python stdlib (tkinter) দিয়ে বানানো, কোনো pip প্যাকেজ লাগে না, ইন্টারনেট লাগে না।
 সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২।
 
+### UI রিডিজাইন v1.3.0 — মডার্ন (Windows + Android দুটোতেই)
+- **প্যালেট:** সাইটের সবুজ-সোনালি — প্রাইমারি `#0E7C5B`, সোনালি `#C9A227`, ব্যাকগ্রাউন্ড `#F2F7F1` (লাইট) / `#121613` (ডার্ক)।
+- **Windows:** কাস্টম tkinter UI — সবুজ হেডার ব্যানার + সোনালি লাইন, সাদা কার্ডে নতুন অ্যালার্ম, প্রতিটা অ্যালার্ম নিজের কার্ডে (রঙের স্ট্রিপ + স্ট্যাটাস পিল + চালু/বন্ধ, এখনই দেখান, মুছুন বোতাম), স্ক্রল করা যায়, ডার্ক / লাইট টগল বোতাম (🌙/☀️, `settings.json`-এ সেভ থাকে)। Treeview আর ব্যবহার করা হয় না — পুরনো দেখাত।
+- **Android:** Material 3 (DayNight) — `com.google.android.material:material:1.12.0`, `Theme.Material3.DayNight.NoActionBar`, ফোনের ডার্ক মোড অনুযায়ী নিজে বদলায়। হেডার MaterialCardView, নতুন অ্যালার্ম কার্ডে TextInputLayout, রঙের MaterialButton চিপ, অ্যালার্ম কার্ডে SwitchMaterial টগল, `values-night/colors.xml`-এ ডার্ক রং।
+
 ### Windows v1.2.0 — ইনস্টলার, ট্রে, ইতিহাস
 - **ইনস্টলার:** Inno Setup (`installer.iss`) — `LightAlarm-Setup.exe`। `C:\Program Files\Light Alarm`-এ ইনস্টল হয়, Start Menu / Desktop শর্টকাট, ঐচ্ছিক স্টার্টআপ টাস্ক।
 - **ডেটা কোথায়:** `%APPDATA%\LightAlarm\alarms.json` + `history.json`। ইনস্টলার / আনইনস্টলার ওই ফোল্ডার ছোঁয় না — আপডেট / রি-ইনস্টল করলেও অ্যালার্ম ও ইতিহাস থেকে যায়। পুরনো ভার্সনের স্ক্রিপ্টের পাশের `alarms.json` একবার অটো মাইগ্রেট হয়।
@@ -82,10 +87,10 @@ gradle assembleDebug
 Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.2.0` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.2.1`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.3.0` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.3.1`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.2.0
-   git push origin v1.2.0
+   git tag v1.3.0
+   git push origin v1.3.0
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
    - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`

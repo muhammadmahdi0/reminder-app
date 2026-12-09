@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-হালকা অ্যালার্ম — Light Alarm v1.2.0
-খুবই লাইটওয়েট। Windows-এ ইনস্টলার দিয়ে ইনস্টল করা যায়, সিস্টেম ট্রে-তে থাকে।
+হালকা অ্যালার্ম — Light Alarm v1.3.0 — মডার্ন UI
+Windows-এ ইনস্টলার দিয়ে ইনস্টল করা যায়, সিস্টেম ট্রে-তে থাকে।
 - একাধিক অ্যালার্ম: প্রতিটার নিজের লেখা, সময় (মিনিটে), রং
 - নির্দিষ্ট সময় পরপর স্ক্রিনের উপর ৫০% ট্রান্সপারেন্ট রঙের ওভারলে
 - তার উপর বড় করে লেখা + মৃদু বিপ সাউন্ড
@@ -11,6 +11,7 @@
 - অ্যালার্ম + ইতিহাস %APPDATA%\\LightAlarm-এ সেভ থাকে — আনইনস্টল /
   আপডেট করলেও মুছে যায় না, ইনস্টলার ওটা ছোঁয় না
 - উইন্ডো বন্ধ করলে অ্যাপ ট্রে আইকনে লুকিয়ে যায়, ব্যাকগ্রাউন্ডে চলতেই থাকে
+- মডার্ন UI: সবুজ-সোনালি থিম, কার্ড ডিজাইন, ডার্ক / লাইট মোড
 
 চালানো:  python alarm.py
 Windows-এ exe বানাতে:  build_exe.bat চালান (PyInstaller লাগবে, একবারই)
@@ -31,16 +32,14 @@ import wave
 from datetime import datetime
 
 import tkinter as tk
-from tkinter import colorchooser, messagebox, ttk
+from tkinter import colorchooser, messagebox
 
-# Windows-এ winsound আছে, অন্য OS-এ নেই
 try:
     import winsound
     HAS_WINSOUND = True
 except ImportError:
     HAS_WINSOUND = False
 
-# সিস্টেম ট্রে (pystray + Pillow) — না থাকলে ট্রে ছাড়াই চলবে
 try:
     import pystray
     from PIL import Image, ImageDraw
@@ -48,7 +47,6 @@ try:
 except Exception:
     HAS_TRAY = False
 
-# Windows স্টার্টআপ (Registry Run key) — শুধু Windows-এ
 try:
     import winreg
     HAS_WINREG = sys.platform == "win32"
@@ -56,12 +54,29 @@ except Exception:
     HAS_WINREG = False
 
 APP_NAME = "হালকা অ্যালার্ম"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
+
+# --- মডার্ন থিম: সবুজ-সোনালি, সাইটের প্যালেট ---
+THEMES = {
+    "light": {
+        "bg": "#F2F7F1", "card": "#FFFFFF", "card2": "#F8FAF8",
+        "text": "#17211B", "muted": "#6B7280", "primary": "#0E7C5B",
+        "primary_dark": "#0A6B4E", "gold": "#C9A227", "gold_soft": "#F5ECD0",
+        "input": "#FFFFFF", "border": "#E3EAE4", "danger": "#C0392B",
+        "danger_soft": "#FDECEA", "chip": "#E6F2EC", "header": "#0E7C5B",
+        "header_text": "#FFFFFF", "shadow": "#E3EAE4",
+    },
+    "dark": {
+        "bg": "#121613", "card": "#1D211E", "card2": "#232824",
+        "text": "#EDEFEA", "muted": "#9AA39B", "primary": "#1E8A63",
+        "primary_dark": "#27A377", "gold": "#D4AF37", "gold_soft": "#332E16",
+        "input": "#232824", "border": "#2E3530", "danger": "#E57373",
+        "danger_soft": "#3A2222", "chip": "#1E2E26", "header": "#1E8A63",
+        "header_text": "#FFFFFF", "shadow": "#1D211E",
+    },
+}
 
 
-# ---------------------------------------------------------------------------
-# ডেটা কোথায় থাকে — %APPDATA%\\LightAlarm (ইনস্টলার / আপডেটেও মুছে না)
-# ---------------------------------------------------------------------------
 def app_data_dir():
     if sys.platform == "win32":
         base = os.environ.get("APPDATA") or os.path.expanduser("~\\AppData\\Roaming")
@@ -77,17 +92,13 @@ def app_data_dir():
 DATA_DIR = app_data_dir()
 DATA_FILE = os.path.join(DATA_DIR, "alarms.json")
 HISTORY_FILE = os.path.join(DATA_DIR, "history.json")
-# পুরনো ভার্সনে alarms.json স্ক্রিপ্টের পাশে থাকত — একবার মাইগ্রেট করে নেওয়া
+SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 OLD_DATA_FILE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "alarms.json"
 )
 
 
-# ---------------------------------------------------------------------------
-# মৃদু বিপ সাউন্ড — ভলিউম কম, ফ্রিকোয়েন্সি নরম (880 Hz, 0.18 সেকেন্ড x 2)
-# ---------------------------------------------------------------------------
 def _make_soft_beep_wav(path, freq=880, duration=0.18, volume=0.25):
-    """খুব মৃদু sine-wave wav বানায়। volume 0.25 মানে খুব আস্তে।"""
     rate = 44100
     n = int(rate * duration)
     with wave.open(path, "wb") as wf:
@@ -104,7 +115,6 @@ def _make_soft_beep_wav(path, freq=880, duration=0.18, volume=0.25):
 
 
 def play_soft_beep():
-    """ব্লক না করে আলাদা thread-এ ২ বার মৃদু বিপ দেয়।"""
     def _play():
         if HAS_WINSOUND:
             try:
@@ -142,9 +152,6 @@ def play_soft_beep():
     threading.Thread(target=_play, daemon=True).start()
 
 
-# ---------------------------------------------------------------------------
-# রং থেকে লেখার রং — গাঢ় ব্যাকগ্রাউন্ডে সাদা, হালকায় কালো
-# ---------------------------------------------------------------------------
 def contrast_text_color(hex_color):
     try:
         h = hex_color.lstrip("#")
@@ -155,10 +162,6 @@ def contrast_text_color(hex_color):
         return "#ffffff"
 
 
-# ---------------------------------------------------------------------------
-# বাংলা ফন্ট — সিস্টেমে যেটা আছে সেটাই নেওয়া (Windows-এ Nirmala UI,
-# Linux-এ Noto Sans Bengali, না থাকলে ডিফল্ট ফন্ট)
-# ---------------------------------------------------------------------------
 def bengali_font(size, bold=False):
     try:
         import tkinter.font as tkfont
@@ -172,9 +175,6 @@ def bengali_font(size, bold=False):
     return ("", size, "bold" if bold else "normal")
 
 
-# ---------------------------------------------------------------------------
-# ফুলস্ক্রিন ওভারলে
-# ---------------------------------------------------------------------------
 class Overlay:
     def __init__(self, root, text, color, on_close):
         self.root = root
@@ -251,9 +251,6 @@ class Overlay:
             self.on_close()
 
 
-# ---------------------------------------------------------------------------
-# Windows স্টার্টআপ — Registry Run key
-# ---------------------------------------------------------------------------
 def _startup_command():
     if getattr(sys, "frozen", False):
         return f'"{sys.executable}"'
@@ -296,15 +293,12 @@ def set_startup(enabled):
         return False
 
 
-# ---------------------------------------------------------------------------
-# মূল অ্যাপ
-# ---------------------------------------------------------------------------
 class LightAlarmApp:
     def __init__(self, root):
         self.root = root
         self.root.title(f"{APP_NAME} — Light Alarm v{APP_VERSION}")
-        self.root.geometry("560x780")
-        self.root.minsize(520, 640)
+        self.root.geometry("640x860")
+        self.root.minsize(580, 680)
 
         self.alarms = []
         self.history = []
@@ -312,6 +306,12 @@ class LightAlarmApp:
         self.overlay_queue = []
         self.selected_color = "#0e7c5b"
         self.tray_icon = None
+        self.theme_name = self.load_settings()
+        self.preset_colors = [
+            "#0E7C5B", "#1565C0", "#C62828", "#EF6C00",
+            "#6A1B9A", "#00838F", "#AD1457", "#C9A227",
+        ]
+        self._pending_text = "পানি খান"
 
         self.load_alarms()
         self.load_history()
@@ -319,13 +319,43 @@ class LightAlarmApp:
         self.refresh_list()
         self.refresh_history()
         self.setup_tray()
-        # X চাপলে বন্ধ হবে না — ট্রে-তে লুকিয়ে যাবে
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
         self.tick()
 
+    # --- থিম ---
+    @property
+    def T(self):
+        return THEMES[self.theme_name]
+
+    def load_settings(self):
+        try:
+            with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and data.get("theme") in THEMES:
+                return data["theme"]
+        except Exception:
+            pass
+        return "light"
+
+    def save_settings(self):
+        try:
+            with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+                json.dump({"theme": self.theme_name}, f, ensure_ascii=False)
+        except Exception:
+            pass
+
+    def toggle_theme(self):
+        self.theme_name = "dark" if self.theme_name == "light" else "light"
+        self.save_settings()
+        self._pending_text = self.text_entry.get() if hasattr(self, "text_entry") else "পানি খান"
+        for w in self.root.winfo_children():
+            w.destroy()
+        self.build_ui()
+        self.refresh_list()
+        self.refresh_history()
+
     # --- ডেটা ---
     def load_alarms(self):
-        # পুরনো জায়গা থেকে একবার মাইগ্রেট
         if not os.path.exists(DATA_FILE) and os.path.exists(OLD_DATA_FILE):
             try:
                 shutil.copyfile(OLD_DATA_FILE, DATA_FILE)
@@ -386,7 +416,7 @@ class LightAlarmApp:
         self.save_history()
         self.refresh_history()
 
-    # --- সিস্টেম ট্রে ---
+    # --- ট্রে ---
     def _tray_image(self):
         from PIL import Image as PILImage, ImageDraw as PILDraw
         img = PILImage.new("RGBA", (64, 64), (0, 0, 0, 0))
@@ -439,92 +469,188 @@ class LightAlarmApp:
         except Exception:
             pass
 
+    # --- মডার্ন UI হেল্পার ---
+    def _btn(self, parent, text, command, bg=None, fg="#FFFFFF", font_size=12, bold=True):
+        T = self.T
+        b = tk.Button(
+            parent, text=text, command=command,
+            bg=bg or T["primary"], fg=fg, activebackground=T["primary_dark"],
+            activeforeground="#FFFFFF", relief="flat", bd=0,
+            font=bengali_font(font_size, bold=bold),
+            cursor="hand2", padx=14, pady=8,
+        )
+        hover = bg or T["primary"]
+        def on_enter(_e, b=b, hover=hover):
+            b.configure(bg=T["primary_dark"] if hover == T["primary"] else hover)
+        def on_leave(_e, b=b, hover=hover):
+            b.configure(bg=hover)
+        # প্রাইমারি বোতামে হোভারে গাঢ় হবে, অন্যগুলোতে একই থাকবে
+        b.bind("<Enter>", on_enter)
+        b.bind("<Leave>", on_leave)
+        return b
+
+    def _card(self, parent, padx=14, pady=12):
+        T = self.T
+        f = tk.Frame(parent, bg=T["card"], highlightbackground=T["border"],
+                     highlightthickness=1)
+        f.pack(fill="x", padx=14, pady=6)
+        inner = tk.Frame(f, bg=T["card"])
+        inner.pack(fill="x", padx=padx, pady=pady)
+        return f, inner
+
     # --- UI ---
     def build_ui(self):
-        pad = {"padx": 10, "pady": 5}
+        T = self.T
+        self.root.configure(bg=T["bg"])
 
-        tk.Label(self.root, text="🔔 " + APP_NAME, font=("Noto Sans Bengali", 18, "bold")).pack(**pad)
-        tk.Label(self.root, text="নির্দিষ্ট সময় পরপর স্ক্রিনে লেখা ভেসে উঠবে • মৃদু বিপ • মাউস নাড়ালেই চলে যাবে",
-                 font=("Noto Sans Bengali", 10), fg="#666").pack()
+        # হেডার — সবুজ ব্যানার + সোনালি লাইন
+        header = tk.Frame(self.root, bg=T["header"], height=86)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+        tk.Label(header, text="🔔  " + APP_NAME, bg=T["header"], fg=T["header_text"],
+                 font=bengali_font(20, bold=True)).pack(side="left", padx=18, pady=(14, 0), anchor="w")
+        tk.Label(header, text="নির্দিষ্ট সময় পরপর স্ক্রিনে লেখা ভেসে উঠবে  •  মৃদু বিপ  •  টাচ করলেই চলে যাবে",
+                 bg=T["header"], fg="#D8EFE6", font=bengali_font(11)).pack(
+                     side="left", padx=18, anchor="w")
+        theme_btn = tk.Button(
+            header, text="🌙 ডার্ক" if self.theme_name == "light" else "☀️ লাইট",
+            command=self.toggle_theme, bg="#FFFFFF", fg=T["primary"],
+            activebackground="#E6F2EC", relief="flat", bd=0,
+            font=bengali_font(11, bold=True), cursor="hand2", padx=12, pady=6,
+        )
+        theme_btn.pack(side="right", padx=16, pady=22)
+        tk.Frame(self.root, bg=T["gold"], height=3).pack(fill="x")
 
-        form = ttk.LabelFrame(self.root, text=" নতুন অ্যালার্ম ", padding=10)
-        form.pack(fill="x", padx=10, pady=8)
+        # স্ক্রল করা যাবে এমন মূল অংশ
+        canvas = tk.Canvas(self.root, bg=T["bg"], highlightthickness=0)
+        scrollbar = tk.Scrollbar(self.root, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        body = tk.Frame(canvas, bg=T["bg"])
+        canvas.create_window((0, 0), window=body, anchor="nw")
+        def _on_conf(e):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+        body.bind("<Configure>", _on_conf)
+        def _on_wheel(e):
+            canvas.yview_scroll(-1 if e.delta > 0 else 1, "units")
+        canvas.bind_all("<MouseWheel>", _on_wheel)
+        self._body = body
 
-        tk.Label(form, text="লেখা:").grid(row=0, column=0, sticky="w")
-        self.text_entry = tk.Entry(form, font=("Noto Sans Bengali", 12))
-        self.text_entry.grid(row=0, column=1, columnspan=3, sticky="ew", padx=5)
-        self.text_entry.insert(0, "পানি খান")
-        form.columnconfigure(1, weight=1)
+        # পরের অ্যালার্ম — স্ট্যাটাস পিল
+        self.status_label = tk.Label(
+            body, text="", bg=T["chip"], fg=T["primary"],
+            font=bengali_font(12, bold=True), padx=12, pady=8,
+        )
+        self.status_label.pack(fill="x", padx=14, pady=(12, 2))
 
-        tk.Label(form, text="প্রতি:").grid(row=1, column=0, sticky="w", pady=6)
+        # নতুন অ্যালার্ম কার্ড
+        _, form = self._card(body)
+        tk.Label(form, text="✦  নতুন অ্যালার্ম", bg=T["card"], fg=T["text"],
+                 font=bengali_font(15, bold=True)).pack(anchor="w")
+        tk.Label(form, text="লেখা", bg=T["card"], fg=T["muted"],
+                 font=bengali_font(11, bold=True)).pack(anchor="w", pady=(10, 2))
+        self.text_entry = tk.Entry(
+            form, font=bengali_font(13), bg=T["input"], fg=T["text"],
+            insertbackground=T["text"], relief="flat",
+            highlightbackground=T["border"], highlightthickness=1,
+        )
+        self.text_entry.pack(fill="x", ipady=8)
+        self.text_entry.insert(0, self._pending_text)
+
+        row = tk.Frame(form, bg=T["card"])
+        row.pack(fill="x", pady=(10, 0))
+        tk.Label(row, text="প্রতি", bg=T["card"], fg=T["muted"],
+                 font=bengali_font(11, bold=True)).pack(side="left")
         self.minutes_var = tk.IntVar(value=30)
-        tk.Spinbox(form, from_=1, to=1440, textvariable=self.minutes_var, width=6,
-                   font=("Noto Sans Bengali", 12)).grid(row=1, column=1, sticky="w", padx=5, pady=6)
-        tk.Label(form, text="মিনিট পরপর").grid(row=1, column=2, sticky="w")
+        tk.Spinbox(row, from_=1, to=1440, textvariable=self.minutes_var, width=6,
+                   font=bengali_font(13), bg=T["input"], fg=T["text"],
+                   relief="flat", highlightbackground=T["border"],
+                   highlightthickness=1).pack(side="left", padx=8, ipady=4)
+        tk.Label(row, text="মিনিট পরপর", bg=T["card"], fg=T["muted"],
+                 font=bengali_font(11, bold=True)).pack(side="left")
 
-        self.color_btn = tk.Button(form, text="  রং বেছে নিন  ", bg=self.selected_color,
-                                   fg="white", command=self.pick_color)
-        self.color_btn.grid(row=2, column=0, columnspan=2, sticky="w", pady=4)
+        tk.Label(form, text="রং", bg=T["card"], fg=T["muted"],
+                 font=bengali_font(11, bold=True)).pack(anchor="w", pady=(12, 6))
+        color_row = tk.Frame(form, bg=T["card"])
+        color_row.pack(fill="x")
+        self.color_buttons = {}
+        for hex_c in self.preset_colors:
+            b = tk.Button(
+                color_row, text="●", bg=hex_c, fg=contrast_text_color(hex_c),
+                activebackground=hex_c, relief="flat", bd=0,
+                font=("Segoe UI", 16), cursor="hand2", width=3, pady=2,
+                command=lambda h=hex_c: self.select_color(h),
+            )
+            b.pack(side="left", padx=3)
+            self.color_buttons[hex_c] = b
+        self._mark_selected_color()
+        tk.Button(form, text="🎨 অন্য রং…", command=self.pick_color,
+                  bg=T["card2"], fg=T["text"], relief="flat", bd=0,
+                  font=bengali_font(11), cursor="hand2", padx=10, pady=4).pack(
+                      side="left", padx=6)
 
-        tk.Button(form, text="➕ যোগ করুন", font=("Noto Sans Bengali", 11, "bold"),
-                  bg="#0e7c5b", fg="white", command=self.add_alarm).grid(row=2, column=2, sticky="e", pady=4)
-        tk.Button(form, text="👁 প্রিভিউ দেখুন", command=self.preview_new).grid(row=2, column=3, sticky="e", pady=4)
+        btn_row = tk.Frame(form, bg=T["card"])
+        btn_row.pack(fill="x", pady=(14, 0))
+        self._btn(btn_row, "➕  যোগ করুন", self.add_alarm).pack(side="left", fill="x", expand=True)
+        self._btn(btn_row, "👁  প্রিভিউ", self.preview_new,
+                  bg=T["gold"], fg="#1A1F1C").pack(side="left", fill="x", expand=True, padx=(8, 0))
 
-        list_frame = ttk.LabelFrame(self.root, text=" আপনার অ্যালার্মগুলো ", padding=8)
-        list_frame.pack(fill="x", padx=10, pady=4)
+        # অ্যালার্ম তালিকা — কার্ড আকারে
+        tk.Label(body, text="আপনার অ্যালার্মগুলো", bg=T["bg"], fg=T["text"],
+                 font=bengali_font(15, bold=True)).pack(anchor="w", padx=16, pady=(12, 2))
+        self.list_container = tk.Frame(body, bg=T["bg"])
+        self.list_container.pack(fill="x")
 
-        cols = ("text", "interval", "next", "status")
-        self.tree = ttk.Treeview(list_frame, columns=cols, show="headings", height=7)
-        self.tree.heading("text", text="লেখা")
-        self.tree.heading("interval", text="সময়")
-        self.tree.heading("next", text="পরের বার")
-        self.tree.heading("status", text="অবস্থা")
-        self.tree.column("text", width=200)
-        self.tree.column("interval", width=80, anchor="center")
-        self.tree.column("next", width=110, anchor="center")
-        self.tree.column("status", width=80, anchor="center")
-        self.tree.pack(fill="both", expand=True, side="left")
-        sb = ttk.Scrollbar(list_frame, orient="vertical", command=self.tree.yview)
-        sb.pack(side="right", fill="y")
-        self.tree.configure(yscrollcommand=sb.set)
+        # নিচের কন্ট্রোল
+        _, ctrl = self._card(body)
+        self._btn(ctrl, "▶  সব চালু", self.start_all).pack(side="left", fill="x", expand=True)
+        self._btn(ctrl, "⏹  সব বন্ধ", self.stop_all,
+                  bg=T["danger"]).pack(side="left", fill="x", expand=True, padx=(8, 0))
+        self._btn(ctrl, "🔽  ট্রে-তে লুকান", self.hide_to_tray,
+                  bg=T["card2"], fg=T["text"]).pack(side="left", fill="x", expand=True, padx=(8, 0))
 
-        btns = tk.Frame(self.root)
-        btns.pack(fill="x", padx=10, pady=8)
-        tk.Button(btns, text="⏸ চালু / বন্ধ", command=self.toggle_selected).pack(side="left", padx=3)
-        tk.Button(btns, text="👁 এখনই দেখান", command=self.show_selected_now).pack(side="left", padx=3)
-        tk.Button(btns, text="🗑 মুছুন", command=self.delete_selected).pack(side="left", padx=3)
-        tk.Button(btns, text="⏹ সব বন্ধ", bg="#c0392b", fg="white",
-                  command=self.stop_all).pack(side="right", padx=3)
-        tk.Button(btns, text="▶ সব চালু", bg="#0e7c5b", fg="white",
-                  command=self.start_all).pack(side="right", padx=3)
-
-        # ট্রে + স্টার্টআপ
-        tray_frame = tk.Frame(self.root)
-        tray_frame.pack(fill="x", padx=10, pady=2)
-        tk.Button(tray_frame, text="🔽 ট্রে-তে লুকান", command=self.hide_to_tray).pack(side="left", padx=3)
-        tk.Button(tray_frame, text="❌ পুরো বন্ধ করুন", command=self.quit_app).pack(side="left", padx=3)
         if HAS_WINREG:
             self.startup_var = tk.BooleanVar(value=is_startup_enabled())
             tk.Checkbutton(
-                tray_frame, text="Windows চালু হলে অটো চালু হবে",
+                body, text="Windows চালু হলে অটো চালু হবে",
                 variable=self.startup_var, command=self.toggle_startup,
-            ).pack(side="right", padx=3)
-
-        self.status_label = tk.Label(self.root, text="", font=("Noto Sans Bengali", 10), fg="#0e7c5b")
-        self.status_label.pack(pady=2)
+                bg=T["bg"], fg=T["text"], selectcolor=T["card"],
+                activebackground=T["bg"], font=bengali_font(11),
+                cursor="hand2",
+            ).pack(anchor="w", padx=16, pady=4)
 
         # ইতিহাস
-        hist_frame = ttk.LabelFrame(self.root, text=" ইতিহাস — কখন কোন অ্যালার্ম বেজেছে ", padding=8)
-        hist_frame.pack(fill="both", expand=True, padx=10, pady=4)
-        self.history_list = tk.Listbox(hist_frame, height=6, font=("Noto Sans Bengali", 10))
-        self.history_list.pack(fill="both", expand=True, side="left")
-        hsb = ttk.Scrollbar(hist_frame, orient="vertical", command=self.history_list.yview)
-        hsb.pack(side="right", fill="y")
-        self.history_list.configure(yscrollcommand=hsb.set)
-        tk.Button(self.root, text="🗑 ইতিহাস মুছুন", command=self.clear_history).pack(pady=2)
+        _, hist = self._card(body)
+        hist_top = tk.Frame(hist, bg=T["card"])
+        hist_top.pack(fill="x")
+        tk.Label(hist_top, text="🕘  ইতিহাস", bg=T["card"], fg=T["text"],
+                 font=bengali_font(15, bold=True)).pack(side="left")
+        tk.Button(hist_top, text="🗑 মুছুন", command=self.clear_history,
+                  bg=T["danger_soft"], fg=T["danger"], relief="flat", bd=0,
+                  font=bengali_font(11), cursor="hand2", padx=10, pady=4).pack(side="right")
+        self.history_list = tk.Listbox(
+            hist, height=6, font=bengali_font(11), bg=T["card"], fg=T["text"],
+            relief="flat", highlightthickness=0, selectbackground=T["chip"],
+        )
+        self.history_list.pack(fill="x", pady=(8, 0))
 
-        tk.Label(self.root, text="টিপস: উইন্ডো বন্ধ করলে অ্যাপ ট্রে আইকনে লুকিয়ে যাবে, অ্যালার্ম চলতেই থাকবে।\nওভারলে এলে মাউস একটু নাড়ালেই বা ক্লিক করলেই চলে যাবে।",
-                 font=("Noto Sans Bengali", 9), fg="#888").pack(pady=4)
+        tk.Label(body, text="উইন্ডো বন্ধ করলে অ্যাপ ট্রে আইকনে লুকিয়ে যাবে, অ্যালার্ম চলতেই থাকবে।\nওভারলে এলে মাউস একটু নাড়ালেই বা ক্লিক করলেই চলে যাবে।",
+                 bg=T["bg"], fg=T["muted"], font=bengali_font(10)).pack(pady=12)
+        tk.Button(body, text="❌  পুরো বন্ধ করুন", command=self.quit_app,
+                  bg=T["bg"], fg=T["danger"], relief="flat", bd=0,
+                  font=bengali_font(11), cursor="hand2").pack(pady=(0, 16))
+
+    def _mark_selected_color(self):
+        for hex_c, b in self.color_buttons.items():
+            b.configure(
+                highlightbackground="#111111" if hex_c == self.selected_color else self.T["border"],
+                highlightthickness=2 if hex_c == self.selected_color else 0,
+            )
+
+    def select_color(self, hex_c):
+        self.selected_color = hex_c
+        self._mark_selected_color()
 
     def toggle_startup(self):
         ok = set_startup(self.startup_var.get())
@@ -536,8 +662,8 @@ class LightAlarmApp:
         c = colorchooser.askcolor(title="ওভারলের রং বেছে নিন", initialcolor=self.selected_color)
         if c and c[1]:
             self.selected_color = c[1]
-            self.color_btn.configure(bg=self.selected_color,
-                                     fg=contrast_text_color(self.selected_color))
+            if c[1] not in self.color_buttons:
+                self._mark_selected_color()
 
     def add_alarm(self):
         text = self.text_entry.get().strip()
@@ -556,20 +682,49 @@ class LightAlarmApp:
         self.save_alarms()
         self.refresh_list()
         self.text_entry.delete(0, tk.END)
+        self.text_entry.insert(0, "")
 
     def preview_new(self):
         text = self.text_entry.get().strip() or "প্রিভিউ"
         self.show_overlay(text, self.selected_color)
 
+    # --- অ্যালার্ম কার্ড তালিকা ---
     def refresh_list(self):
-        for item in self.tree.get_children():
-            self.tree.delete(item)
-        for a in self.alarms:
+        T = self.T
+        if not hasattr(self, "list_container"):
+            return
+        for w in self.list_container.winfo_children():
+            w.destroy()
+        if not self.alarms:
+            tk.Label(self.list_container, text="এখনো কোনো অ্যালার্ম নেই — উপরে লিখে যোগ করুন।",
+                     bg=T["bg"], fg=T["muted"], font=bengali_font(12)).pack(pady=8)
+            return
+        for idx, a in enumerate(self.alarms):
+            card, inner = self._card(self.list_container)
+            # রঙের স্ট্রিপ + লেখা
+            top = tk.Frame(inner, bg=T["card"])
+            top.pack(fill="x")
+            strip = tk.Frame(top, bg=a["color"], width=8)
+            strip.pack(side="left", fill="y", padx=(0, 10))
+            tk.Label(top, text=a["text"], bg=T["card"], fg=T["text"],
+                     font=bengali_font(14, bold=True)).pack(side="left")
+            pill_text = "● চালু" if a["enabled"] else "○ বন্ধ"
+            pill_bg = T["chip"] if a["enabled"] else T["card2"]
+            pill_fg = T["primary"] if a["enabled"] else T["muted"]
+            tk.Label(top, text=pill_text, bg=pill_bg, fg=pill_fg,
+                     font=bengali_font(11, bold=True), padx=10, pady=3).pack(side="right")
             nxt = datetime.fromtimestamp(a["next_time"]).strftime("%H:%M") if a.get("enabled") else "—"
-            self.tree.insert("", "end", values=(
-                a["text"], f"{a['minutes']} মিনিট", nxt,
-                "✅ চালু" if a["enabled"] else "⏸ বন্ধ",
-            ))
+            tk.Label(inner, text=f"প্রতি {a['minutes']} মিনিট  •  পরের বার {nxt}",
+                     bg=T["card"], fg=T["muted"], font=bengali_font(11)).pack(anchor="w", pady=(4, 8))
+            btns = tk.Frame(inner, bg=T["card"])
+            btns.pack(fill="x")
+            toggle_text = "⏸  বন্ধ করুন" if a["enabled"] else "▶  চালু করুন"
+            self._btn(btns, toggle_text, lambda i=idx: self.toggle_index(i),
+                      bg=T["card2"], fg=T["text"], font_size=11).pack(side="left", padx=(0, 6))
+            self._btn(btns, "👁  এখনই দেখান", lambda i=idx: self.show_index(i),
+                      bg=T["gold"], fg="#1A1F1C", font_size=11).pack(side="left", padx=(0, 6))
+            self._btn(btns, "🗑  মুছুন", lambda i=idx: self.delete_index(i),
+                      bg=T["danger_soft"], fg=T["danger"], font_size=11).pack(side="left")
 
     def refresh_history(self):
         if not hasattr(self, "history_list"):
@@ -577,7 +732,7 @@ class LightAlarmApp:
         self.history_list.delete(0, tk.END)
         for h in reversed(self.history[-50:]):
             self.history_list.insert(
-                tk.END, f"{h.get('time', '')} — {h.get('text', '')} ({h.get('minutes', '')} মিনিট)"
+                tk.END, f"{h.get('time', '')}  —  {h.get('text', '')}  ({h.get('minutes', '')} মিনিট)"
             )
 
     def clear_history(self):
@@ -586,16 +741,7 @@ class LightAlarmApp:
             self.save_history()
             self.refresh_history()
 
-    def selected_index(self):
-        sel = self.tree.selection()
-        if not sel:
-            return None
-        return self.tree.index(sel[0])
-
-    def toggle_selected(self):
-        i = self.selected_index()
-        if i is None:
-            return
+    def toggle_index(self, i):
         a = self.alarms[i]
         a["enabled"] = not a["enabled"]
         if a["enabled"]:
@@ -603,18 +749,12 @@ class LightAlarmApp:
         self.save_alarms()
         self.refresh_list()
 
-    def delete_selected(self):
-        i = self.selected_index()
-        if i is None:
-            return
+    def delete_index(self, i):
         del self.alarms[i]
         self.save_alarms()
         self.refresh_list()
 
-    def show_selected_now(self):
-        i = self.selected_index()
-        if i is None:
-            return
+    def show_index(self, i):
         a = self.alarms[i]
         self.show_overlay(a["text"], a["color"])
 
@@ -659,14 +799,15 @@ class LightAlarmApp:
             self.refresh_list()
 
         upcoming = [a for a in self.alarms if a.get("enabled")]
-        if upcoming:
-            nxt = min(upcoming, key=lambda a: a["next_time"])
-            mins = max(0, int((nxt["next_time"] - now) // 60))
-            secs = max(0, int((nxt["next_time"] - now) % 60))
-            self.status_label.config(
-                text=f"পরের অ্যালার্ম: “{nxt['text']}” — {mins} মিনিট {secs} সেকেন্ড পর")
-        else:
-            self.status_label.config(text="সব অ্যালার্ম বন্ধ আছে।")
+        if hasattr(self, "status_label"):
+            if upcoming:
+                nxt = min(upcoming, key=lambda a: a["next_time"])
+                mins = max(0, int((nxt["next_time"] - now) // 60))
+                secs = max(0, int((nxt["next_time"] - now) % 60))
+                self.status_label.config(
+                    text=f"⏰  পরের অ্যালার্ম: “{nxt['text']}” — {mins} মিনিট {secs} সেকেন্ড পর")
+            else:
+                self.status_label.config(text="⏸  সব অ্যালার্ম বন্ধ আছে।")
         self.root.after(1000, self.tick)
 
 

@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.LightAlarm" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorPrimary">@color/green</item>
-        <item name="android:colorPrimaryDark">@color/green</item>
-        <item name="android:colorAccent">@color/gold</item>
-        <item name="android:windowBackground">@color/bg</item>
+    <!-- Material 3, DayNight — ফোনের ডার্ক মোড অনুযায়ী নিজে বদলায় -->
+    <style name="Theme.LightAlarm" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/green</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/chip_bg</item>
+        <item name="colorSecondary">@color/gold</item>
+        <item name="colorOnSecondary">@color/text</item>
+        <item name="colorSurface">@color/card</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="colorSurfaceVariant">@color/card2</item>
     </style>
 </resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="green">#1E8A63</color>
+    <color name="green_dark">#27A377</color>
+    <color name="gold">#D4AF37</color>
+    <color name="bg">#121613</color>
+    <color name="card">#1D211E</color>
+    <color name="card2">#232824</color>
+    <color name="text">#EDEFEA</color>
+    <color name="muted">#9AA39B</color>
+    <color name="white">#FFFFFF</color>
+    <color name="chip_bg">#1E2E26</color>
+    <color name="danger">#E57373</color>
+</resources>

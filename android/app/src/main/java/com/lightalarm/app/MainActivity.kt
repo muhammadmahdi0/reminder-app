@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -22,6 +21,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.switchmaterial.SwitchMaterial
+import android.content.res.ColorStateList
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -124,17 +126,14 @@ class MainActivity : Activity() {
     private fun buildColorRow() {
         colorRow.removeAllViews()
         for (hex in presetColors) {
-            val btn = Button(this)
+            val btn = MaterialButton(this)
             val params = LinearLayout.LayoutParams(0, 110, 1f)
             params.marginEnd = 8
             btn.layoutParams = params
-            val drawable = GradientDrawable()
-            drawable.setColor(Color.parseColor(hex))
-            drawable.cornerRadius = 24f
-            if (hex == selectedColor) {
-                drawable.setStroke(6, Color.BLACK)
-            }
-            btn.background = drawable
+            btn.backgroundTintList = ColorStateList.valueOf(Color.parseColor(hex))
+            btn.cornerRadius = 28
+            btn.strokeWidth = if (hex == selectedColor) 6 else 0
+            btn.strokeColor = ColorStateList.valueOf(Color.BLACK)
             btn.text = ""
             btn.setOnClickListener {
                 selectedColor = hex
@@ -184,17 +183,16 @@ class MainActivity : Activity() {
                 "প্রতি ${reminder.minutes} মিনিট • ⏸ বন্ধ"
             }
             row.findViewById<TextView>(R.id.tvInfo).text = info
-            row.findViewById<Button>(R.id.btnToggle).apply {
-                text = if (reminder.enabled) "⏸ বন্ধ" else "▶ চালু"
-                setOnClickListener {
-                    reminder.enabled = !reminder.enabled
-                    if (reminder.enabled) {
-                        reminder.nextTime = System.currentTimeMillis() + reminder.minutes * 60L * 1000
-                    }
-                    ReminderStore.save(this@MainActivity, list)
-                    refreshList()
-                    startServiceIfNeeded()
+            val switch = row.findViewById<SwitchMaterial>(R.id.switchToggle)
+            switch.isChecked = reminder.enabled
+            switch.setOnCheckedChangeListener { _, isChecked ->
+                reminder.enabled = isChecked
+                if (isChecked) {
+                    reminder.nextTime = System.currentTimeMillis() + reminder.minutes * 60L * 1000
                 }
+                ReminderStore.save(this@MainActivity, list)
+                refreshList()
+                startServiceIfNeeded()
             }
             row.findViewById<Button>(R.id.btnShowNow).setOnClickListener {
                 showNow(reminder.text, reminder.color)
