@@ -1,0 +1,48 @@
+name: Build Windows exe and Release
+
+# v1.0.0 এর মতো ট্যাগ পুশ করলেই Windows exe বানিয়ে Release-এ দেবে।
+# হাতে চালাতে চাইলে: Actions ট্যাব -> Build Windows exe and Release -> Run workflow
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+
+      - name: Build exe
+        run: pyinstaller --onefile --windowed --name LightAlarm alarm.py
+
+      - name: Check exe
+        run: |
+          dir dist
+          if (-not (Test-Path dist/LightAlarm.exe)) { throw "LightAlarm.exe তৈরি হয়নি" }
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/LightAlarm.exe
+          body: |
+            ## Light Alarm ${{ github.ref_name }}
+
+            Windows-এর জন্য তৈরি exe — Python ইনস্টল লাগবে না, ডাউনলোড করে ডাবল ক্লিক করলেই চলবে।
+
+            - একাধিক অ্যালার্ম: নিজের লেখা, সময় (মিনিটে), রং
+            - ৫০% ট্রান্সপারেন্ট ওভারলে + বড় লেখা + মৃদু বিপ
+            - মাউস নাড়ালেই / ক্লিক করলেই চলে যাবে, আবার সময় হলে ফিরে আসবে
+          fail_on_unmatched_files: true

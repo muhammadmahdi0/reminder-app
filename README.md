@@ -2,6 +2,12 @@
 
 খুবই লাইটওয়েট ডেস্কটপ অ্যালার্ম। শুধু Python দিয়ে বানানো, কোনো বাড়তি লাইব্রেরি লাগে না, ইন্টারনেট লাগে না, RAM/CPU প্রায় কিছুই খায় না।
 
+## ডাউনলোড (Windows, সবচেয়ে সহজ)
+
+**[⬇ LightAlarm.exe ডাউনলোড করুন (সর্বশেষ রিলিজ)](https://github.com/muhammadmahdi0/reminder-app/releases/latest/download/LightAlarm.exe)**
+
+Python ইনস্টল লাগবে না — ডাউনলোড করে ডাবল ক্লিক করলেই চলবে। নতুন ভার্সন এলে একই লিংক থেকে নতুন exe পাবেন; সব রিলিজ এখানে: [Releases](https://github.com/muhammadmahdi0/reminder-app/releases)
+
 ## যা যা করে
 
 - **মাল্টিপল অ্যালার্ম:** যত খুশি বানানো যায় — প্রতিটার নিজের লেখা, নিজের সময়, নিজের রং
@@ -16,11 +22,14 @@
 
 ## চালানো (Windows)
 
-### উপায় ১ — Python দিয়ে (সহজ, ফ্রি)
+### উপায় ১ — exe দিয়ে (সুপারিশ করা)
+উপরের ডাউনলোড লিংক থেকে `LightAlarm.exe` নামিয়ে ডাবল ক্লিক করুন। Python লাগবে না।
+
+### উপায় ২ — Python দিয়ে
 1. [python.org](https://www.python.org/downloads/) থেকে Python ডাউনলোড করে ইনস্টল করুন — ইনস্টলের সময় **"Add Python to PATH"**-এ টিক দিন
 2. এই ফোল্ডারের `alarm.py`-তে ডাবল ক্লিক করুন, অথবা `run.bat` চালান
 
-### উপায় ২ — exe বানিয়ে (একবার বানালে Python ছাড়াই চলবে)
+### উপায় ৩ — নিজে exe বানিয়ে
 1. কমান্ড প্রম্পটে: `pip install pyinstaller`
 2. তারপর `build_exe.bat` চালান
 3. `dist` ফোল্ডারে `LightAlarm.exe` তৈরি হবে — সেটাই ডাবল ক্লিক করে চালাবেন
@@ -48,3 +57,4 @@ python3 alarm.py
 - Windows-এ ওভারলের রং ৫০% ট্রান্সপারেন্ট আর লেখা ১০০% অস্বচ্ছ থাকে — দুইটা আলাদা উইন্ডো দিয়ে করা
 - সাউন্ড Windows-এ `winsound.Beep(880 Hz, 180 ms)` x ২, Mac/Linux-এ নরম sine-wave wav (ভলিউম ২৫%)
 - ফাইল: `alarm.py` (মূল অ্যাপ), `alarms.json` (আপনার অ্যালার্মগুলো, অটো তৈরি হয়)
+- নতুন ভার্সনের exe প্রতিবার GitHub Actions-এ Windows-এ বানিয়ে Release-এ দেওয়া হয় — exe রিপোতে কমিট করা হয় না
