@@ -430,7 +430,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="বর্তমান ভার্সন: v1.5.4"
+                            android:text="বর্তমান ভার্সন: v1.5.5"
                             android:textColor="@color/muted"
                             android:textSize="13sp" />
 

@@ -4,7 +4,7 @@
 
 ## অ্যাপটা কী
 
-**Light Alarm (হালকা অ্যালার্ম)** — খুবই লাইটওয়েট রিমাইন্ডার অ্যাপ। Windows + Android — দুটোতেই চলে, একই ধারণা।
+**Light Alarm** — খুবই লাইটওয়েট রিমাইন্ডার অ্যাপ। Windows + Android — দুটোতেই চলে, একই ধারণা।
 
 - একাধিক অ্যালার্ম: প্রতিটার নিজের লেখা, নিজের সময় (মিনিটে, ১–১৪৪০), নিজের রং
 - সময় হলে স্ক্রিনের উপর ৫০% ট্রান্সপারেন্ট রঙের ওভারলে + তার উপর বড় করে লেখা
@@ -15,6 +15,12 @@
 ### Windows (ডেস্কটপ)
 শুধু Python stdlib (tkinter) দিয়ে বানানো, কোনো pip প্যাকেজ লাগে না, ইন্টারনেট লাগে না।
 সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২।
+
+### নাম + আইকন v1.5.5 — অ্যাপের নাম ইংলিশে, নতুন আইকন
+- অ্যাপের নাম এখন সব জায়গায় ইংলিশে **"Light Alarm"** — Windows উইন্ডো টাইটেল/সাইডবার/ট্রে (`APP_NAME`), Android লঞ্চার নাম (`app_name`) + হেডার (`title`) + নোটিফিকেশন। অ্যাপের ভেতরের বাকি লেখা আগের মতো বাংলাতেই আছে।
+- আইকন: গাঢ় সবুজ (#124F36) গোল-চৌকো ব্যাকগ্রাউন্ডে সোনালি অ্যালার্ম ঘড়ি + ঘণ্টা। মাস্টার `icon.png` (1024, স্বচ্ছ কোনা) + `icon.ico` (16–256, ৭ সাইজ) রিপো রুটে — কমিট করা হয় (সোর্স অ্যাসেট, বিল্ড আউটপুট নয়)।
+- Windows: PyInstaller `--icon icon.ico --add-data "icon.ico;."` (workflow + build_exe.bat), `root.iconbitmap(resource_path("icon.ico"))` — ফ্রোজেন exe-তে `_MEIPASS` থেকে, সোর্স থেকে চালালে স্ক্রিপ্টের পাশ থেকে। ইনস্টলারে `SetupIconFile=icon.ico`।
+- Android: `mipmap-*/ic_launcher.png` (48–192) + গোল `ic_launcher_round.png` (বৃত্তে কাটা) + adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml`, foreground `drawable/ic_launcher_foreground.png` 432px ক্যানভাসে 300px ডিজাইন, background `@color/ic_launcher_background` #124F36)। Manifest: `android:icon="@mipmap/ic_launcher"`, `roundIcon="@mipmap/ic_launcher_round"` (আগে ছিল সিস্টেমের `@android:drawable/ic_lock_idle_alarm`)।
 
 ### বাগফিক্স v1.5.4 — v1.5.3-র Android বিল্ড ফেইল (textColorOptions ঘোষণা হয়নি)
 - v1.5.3-এ build-windows পাস করেছিল, build-android "Build APK"-তে ফেইল: `Unresolved reference: textColorOptions` (MainActivity.kt:252, 283)। কারণ: লেখার রঙের বোতাম বানানো কোড (`buildTextColorRow`) `textColorOptions` তালিকাটা ব্যবহার করে, কিন্তু তালিকাটার ঘোষণা (`private val textColorOptions = listOf(...)`) ফাইলে বসেইনি — স্ক্রিপ্টে `str.replace()` ভুল নাম (`colorOptions`, আসল নাম `presetColors`) ধরে চালানো হয়েছিল, আর replace না মিললে চুপচাপ কিছুই করে না, এররও দেয় না। এখন ঘোষণাটা `selectedTextColor`-এর পাশে যোগ করা হয়েছে।
@@ -121,10 +127,10 @@ gradle assembleDebug
 Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.5.4` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.5`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.5.5` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.6`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.5.4
-   git push origin v1.5.4
+   git tag v1.5.5
+   git push origin v1.5.5
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
    - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`

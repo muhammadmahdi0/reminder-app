@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">হালকা অ্যালার্ম</string>
-    <string name="title">🔔 হালকা অ্যালার্ম</string>
+    <string name="app_name">Light Alarm</string>
+    <string name="title">🔔 Light Alarm</string>
     <string name="subtitle">নির্দিষ্ট সময় পরপর স্ক্রিনে লেখা ভেসে উঠবে • মৃদু বিপ • টাচ করলেই চলে যাবে</string>
     <string name="new_alarm">নতুন অ্যালার্ম</string>
     <string name="hint_text">লেখা — যেমন: পানি খান</string>

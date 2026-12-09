@@ -68,8 +68,8 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-APP_NAME = "হালকা অ্যালার্ম"
-APP_VERSION = "1.5.4"
+APP_NAME = "Light Alarm"
+APP_VERSION = "1.5.5"
 UPDATE_API_URL = "https://api.github.com/repos/muhammadmahdi0/reminder-app/releases/latest"
 # রিমোট কনফিগ — ওয়েবসাইটের মতো ডাটা: এই ফাইলটা রিপোতে বদলালেই পরের বার
 # অ্যাপ খুললে নতুন ডাটা (ঘোষণা, সেটিংস) চলে আসবে, ইনস্টল লাগবে না
@@ -115,6 +115,14 @@ REMOTE_CONFIG_FILE = os.path.join(DATA_DIR, "remote-config.json")
 OLD_DATA_FILE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "alarms.json"
 )
+
+
+def resource_path(name):
+    """PyInstaller-এ বান্ডল করা ফাইল (যেমন icon.ico) খুঁজে বের করা।"""
+    base = getattr(sys, "_MEIPASS", None) or os.path.dirname(
+        os.path.abspath(__file__)
+    )
+    return os.path.join(base, name)
 
 
 def _make_soft_beep_wav(path, freq=880, duration=0.18, volume=0.25):
@@ -371,7 +379,11 @@ class LightAlarmApp:
             self.root.option_add("*Font", bengali_font(12))
         except Exception:
             pass
-        self.root.title(f"{APP_NAME} — Light Alarm v{APP_VERSION}")
+        self.root.title(f"Light Alarm v{APP_VERSION}")
+        try:
+            self.root.iconbitmap(resource_path("icon.ico"))
+        except Exception:
+            pass
         self.root.geometry("720x680")
         self.root.minsize(640, 560)
 

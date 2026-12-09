@@ -55,7 +55,7 @@ class ReminderService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         createChannel()
         val notification = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("হালকা অ্যালার্ম চলছে")
+            .setContentTitle("Light Alarm চলছে")
             .setContentText(getString(R.string.service_running))
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .build()

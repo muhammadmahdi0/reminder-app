@@ -27,7 +27,7 @@ jobs:
         run: pip install pyinstaller pystray pillow
 
       - name: Build exe
-        run: pyinstaller --onefile --windowed --name LightAlarm alarm.py
+        run: pyinstaller --onefile --windowed --name LightAlarm --icon icon.ico --add-data "icon.ico;." alarm.py
 
       - name: Check exe
         run: |
