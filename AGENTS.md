@@ -16,6 +16,10 @@
 শুধু Python stdlib (tkinter) দিয়ে বানানো, কোনো pip প্যাকেজ লাগে না, ইন্টারনেট লাগে না।
 সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২।
 
+### বাগফিক্স v1.5.4 — v1.5.3-র Android বিল্ড ফেইল (textColorOptions ঘোষণা হয়নি)
+- v1.5.3-এ build-windows পাস করেছিল, build-android "Build APK"-তে ফেইল: `Unresolved reference: textColorOptions` (MainActivity.kt:252, 283)। কারণ: লেখার রঙের বোতাম বানানো কোড (`buildTextColorRow`) `textColorOptions` তালিকাটা ব্যবহার করে, কিন্তু তালিকাটার ঘোষণা (`private val textColorOptions = listOf(...)`) ফাইলে বসেইনি — স্ক্রিপ্টে `str.replace()` ভুল নাম (`colorOptions`, আসল নাম `presetColors`) ধরে চালানো হয়েছিল, আর replace না মিললে চুপচাপ কিছুই করে না, এররও দেয় না। এখন ঘোষণাটা `selectedTextColor`-এর পাশে যোগ করা হয়েছে।
+- **শিক্ষা:** স্ক্রিপ্ট দিয়ে এডিট করলে প্রতিটা replace-এর পর grep দিয়ে যাচাই করো — replace না মিললে চুপচাপ ফেইল করে।
+
 ### লেখার রং বাছাই v1.5.3 — প্রতিটা অ্যালার্মে নিজের লেখার রং
 - আগে লেখার রং অটো ছিল — ব্যাকগ্রাউন্ড দেখে সাদা/কালো নিজে বেছে নিত। এখন প্রতিটা অ্যালার্মে লেখার রং আলাদা করে বেছে নেওয়া যায়: **অটো** (আগের মতো), সাদা, কালো, সোনালি, সবুজ, নীল, লাল।
 - Windows: নতুন পেইজে "লেখার রং" সারি (অটো বোতাম + রঙের চিপ) + প্রিভিউতে ওই রংই দেখায়; অ্যালার্ম কার্ডে "লেখা: সোনালি" লেখা থাকে; ওভারলে `text_color_for()` দিয়ে রং নেয়। পুরনো অ্যালার্মে `text_color` না থাকলে "auto" ধরে নেয়। অ্যালার্ম dict-এ নতুন ফিল্ড `text_color`।
@@ -117,10 +121,10 @@ gradle assembleDebug
 Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.5.3` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.4`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.5.4` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.5`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.5.3
-   git push origin v1.5.3
+   git tag v1.5.4
+   git push origin v1.5.4
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
    - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`

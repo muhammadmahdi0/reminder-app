@@ -69,7 +69,7 @@ if sys.platform == "win32":
         pass
 
 APP_NAME = "হালকা অ্যালার্ম"
-APP_VERSION = "1.5.3"
+APP_VERSION = "1.5.4"
 UPDATE_API_URL = "https://api.github.com/repos/muhammadmahdi0/reminder-app/releases/latest"
 # রিমোট কনফিগ — ওয়েবসাইটের মতো ডাটা: এই ফাইলটা রিপোতে বদলালেই পরের বার
 # অ্যাপ খুললে নতুন ডাটা (ঘোষণা, সেটিংস) চলে আসবে, ইনস্টল লাগবে না

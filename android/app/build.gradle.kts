@@ -11,8 +11,8 @@ android {
         applicationId = "com.lightalarm.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "1.5.3"
+        versionCode = 12
+        versionName = "1.5.4"
     }
 
     // রিলিজ সাইনিং: GitHub Secrets-এ কি থাকলে (KEYSTORE_PATH ইত্যাদি)

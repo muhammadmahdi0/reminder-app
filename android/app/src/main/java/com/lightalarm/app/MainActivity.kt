@@ -47,6 +47,12 @@ class MainActivity : AppCompatActivity() {
     private var selectedColor = "#0E7C5B"
     private var selectedTextColor = "auto"
 
+    // লেখার রং — "auto" মানে ব্যাকগ্রাউন্ড দেখে নিজে বেছে নেবে
+    private val textColorOptions = listOf(
+        "auto", "#FFFFFF", "#000000", "#C9A227",
+        "#0E7C5B", "#1565C0", "#C62828",
+    )
+
     private lateinit var etText: EditText
     private lateinit var etMinutes: EditText
     private lateinit var colorRow: LinearLayout
