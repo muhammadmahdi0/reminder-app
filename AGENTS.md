@@ -96,6 +96,7 @@ Pip-এর মেশিন Linux, তাই এখানে Windows exe বা�
 
 ## ভুল যাতে না হয়
 
+- **Android SDK সেটআপে `android-actions/setup-android` ব্যবহার কোরো না।** v1.1.0-তে (2026-12-09) ঐ ধাপেই বিল্ড ফেইল করেছিল — Windows জব পাস করেছিল, Android জব ১৭ সেকেন্ডে "Set up Android SDK"-তে ফেইল, release জব চলেইনি। ubuntu রানারে Android SDK আগেই থাকে (`ANDROID_HOME`), তাই শুধু JDK 17 + Gradle দিয়েই বিল্ড করতে হবে। v1.1.1-এ ঐ ধাপ তুলে দিয়ে, checkout/setup-java v5 আর setup-gradle v4-এ আপগ্রেড করে ঠিক করা হয়েছে।
 - exe / APK রিপোতে কমিট কোরো না — Release-এ যাবে।
 - ট্যাগ ছাড়া শুধু `main` পুশ করলে বিল্ড হয় না — Release চাইলে ট্যাগ দিতেই হবে।
 - Android-এ নতুন অনুমতি লাগলে Manifest + MainActivity-এর অনুমতি বোতাম — দুটোতেই যোগ করো।

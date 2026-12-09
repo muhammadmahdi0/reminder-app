@@ -73,3 +73,4 @@ python3 alarm.py
 - সাউন্ড Windows-এ `winsound.Beep(880 Hz, 180 ms)` x ২, Android-এ `ToneGenerator` (ভলিউম ২৫/১০০), Mac/Linux-এ নরম sine-wave wav (ভলিউম ২৫%)
 - ফাইল: `alarm.py` (Windows মূল অ্যাপ), `alarms.json` (আপনার অ্যালার্মগুলো, অটো তৈরি হয়)
 - নতুন ভার্সনের exe + APK প্রতিবার GitHub Actions-এ বানিয়ে Release-এ দেওয়া হয় — exe/APK রিপোতে কমিট করা হয় না
+- Android APK বানানো হয় ubuntu রানারের আগেই থাকা Android SDK দিয়ে (JDK 17 + Gradle); v1.1.0-তে আলাদা SDK সেটআপ ধাপে বিল্ড ফেইল করেছিল, v1.1.1-এ সেটা তুলে দেওয়া হয়েছে
