@@ -1,7 +1,6 @@
 package com.lightalarm.app
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -19,6 +18,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
@@ -29,7 +29,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class MainActivity : Activity() {
+// AppCompatActivity-ই Material কম্পোনেন্টের (MaterialButton, TextInputLayout,
+// BottomNavigationView, SwitchMaterial) আসল হোস্ট — সাধারণ Activity-তে
+// কিছু ফোনে বোতাম চাপলেই ক্র্যাশ করত।
+class MainActivity : AppCompatActivity() {
 
     private val presetColors = listOf(
         "#0E7C5B", "#1565C0", "#C62828", "#EF6C00",
@@ -45,6 +48,7 @@ class MainActivity : Activity() {
     private lateinit var tvStatus: TextView
     private lateinit var bottomNav: BottomNavigationView
     private val pages = mutableMapOf<String, View>()
+    private var navProgrammatic = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val statusTick = object : Runnable {
@@ -73,6 +77,7 @@ class MainActivity : Activity() {
         pages["history"] = findViewById(R.id.pageHistory)
         pages["settings"] = findViewById(R.id.pageSettings)
         bottomNav.setOnItemSelectedListener { item ->
+            if (navProgrammatic) return@setOnItemSelectedListener true
             when (item.itemId) {
                 R.id.nav_home -> showPage("home")
                 R.id.nav_alarms -> showPage("alarms")
@@ -168,10 +173,31 @@ class MainActivity : Activity() {
             "history" -> R.id.nav_history
             else -> R.id.nav_settings
         }
-        if (bottomNav.selectedItemId != itemId) bottomNav.selectedItemId = itemId
+        if (bottomNav.selectedItemId != itemId) {
+            navProgrammatic = true
+            bottomNav.selectedItemId = itemId
+            navProgrammatic = false
+        }
         if (key == "alarms") refreshList()
         if (key == "history") refreshHistory()
         return true
+    }
+
+    // সার্ভিস চালু করতে না পারলে অ্যাপ ক্র্যাশ করবে না — টোস্ট দেখাবে
+    private fun startServiceSafe(intent: Intent) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        } catch (_: Exception) {
+            try {
+                startService(intent)
+            } catch (_: Exception) {
+                Toast.makeText(this, "সার্ভিস চালু করা যায়নি — অ্যাপটি আবার খুলুন", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun refreshHistory() {
@@ -299,12 +325,7 @@ class MainActivity : Activity() {
     private fun startServiceIfNeeded() {
         val list = ReminderStore.load(this)
         if (list.any { it.enabled }) {
-            val intent = Intent(this, ReminderService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent)
-            } else {
-                startService(intent)
-            }
+            startServiceSafe(Intent(this, ReminderService::class.java))
         }
     }
 
@@ -326,11 +347,7 @@ class MainActivity : Activity() {
         refreshList()
         val intent = Intent(this, ReminderService::class.java)
         intent.action = ReminderService.ACTION_STOP
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
-        }
+        startServiceSafe(intent)
     }
 
     private fun showNow(text: String, color: String) {
@@ -344,10 +361,6 @@ class MainActivity : Activity() {
         intent.action = ReminderService.ACTION_SHOW_NOW
         intent.putExtra(ReminderService.EXTRA_TEXT, text)
         intent.putExtra(ReminderService.EXTRA_COLOR, color)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
-        }
+        startServiceSafe(intent)
     }
 }

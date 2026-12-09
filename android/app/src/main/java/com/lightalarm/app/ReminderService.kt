@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.media.AudioManager
@@ -57,7 +58,24 @@ class ReminderService : Service() {
             .setContentText(getString(R.string.service_running))
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .build()
-        startForeground(1, notification)
+        // টাইপ স্পষ্ট করে দেওয়া — Android 14-এ টাইপ না মিললে সার্ভিস
+        // চালুর সময়েই ক্র্যাশ (MissingForegroundServiceTypeException) হতো
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    1, notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else {
+                startForeground(1, notification)
+            }
+        } catch (_: Exception) {
+            // startForeground ব্যর্থ হলেও সার্ভিস যাতে না মরে
+            try {
+                startForeground(1, notification)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -69,7 +69,7 @@ if sys.platform == "win32":
         pass
 
 APP_NAME = "হালকা অ্যালার্ম"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 UPDATE_API_URL = "https://api.github.com/repos/muhammadmahdi0/reminder-app/releases/latest"
 
 THEMES = {
@@ -178,16 +178,22 @@ def contrast_text_color(hex_color):
 
 
 def bengali_font(size, bold=False):
+    # Windows-এ বাংলা ভাঙার আসল কারণ: Tk-এর ফন্ট খোঁজা (families()) ফ্রোজেন
+    # অ্যাপে সবসময় "Nirmala UI" খুঁজে পায় না, তখন ফলব্যাক ফন্ট হয় Segoe UI —
+    # যাতে বাংলা অক্ষরই নেই, তাই যুক্তাক্ষর ভেঙে আলাদা আলাদা দেখায়।
+    # Nirmala UI Windows 10/11-এ বিল্ট-ইন, তাই Windows-এ সরাসরি ওটাই ব্যবহার করো।
+    if sys.platform == "win32":
+        return ("Nirmala UI", size, "bold" if bold else "normal")
     try:
         import tkinter.font as tkfont
         available = set(tkfont.families())
         for name in ("Noto Sans Bengali", "Nirmala UI", "Vrinda",
-                     "SolaimanLipi", "Kalpurush", "Segoe UI"):
+                     "SolaimanLipi", "Kalpurush"):
             if name in available:
                 return (name, size, "bold" if bold else "normal")
     except Exception:
         pass
-    return ("", size, "bold" if bold else "normal")
+    return ("Noto Sans Bengali", size, "bold" if bold else "normal")
 
 
 def _version_tuple(v):
@@ -327,6 +333,12 @@ class LightAlarmApp:
 
     def __init__(self, root):
         self.root = root
+        # পুরো অ্যাপের ডিফল্ট ফন্টই বাংলা-সক্ষম ফন্ট — কোনো উইজেট যাতে
+        # ভুল ফন্টে (Segoe UI) পড়ে বাংলা ভেঙে না যায়
+        try:
+            self.root.option_add("*Font", bengali_font(12))
+        except Exception:
+            pass
         self.root.title(f"{APP_NAME} — Light Alarm v{APP_VERSION}")
         self.root.geometry("720x680")
         self.root.minsize(640, 560)
@@ -881,7 +893,8 @@ class LightAlarmApp:
             strip = tk.Frame(top, bg=a["color"], width=8)
             strip.pack(side="left", fill="y", padx=(0, 10))
             tk.Label(top, text=a["text"], bg=T["card"], fg=T["text"],
-                     font=bengali_font(14, bold=True)).pack(side="left")
+                     font=bengali_font(14, bold=True), wraplength=380,
+                     justify="left").pack(side="left")
             pill_text = "● চালু" if a["enabled"] else "○ বন্ধ"
             pill_bg = T["chip"] if a["enabled"] else T["card2"]
             pill_fg = T["primary"] if a["enabled"] else T["muted"]

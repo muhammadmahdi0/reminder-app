@@ -11,10 +11,15 @@ class BootReceiver : BroadcastReceiver() {
             val list = ReminderStore.load(context)
             if (list.any { it.enabled }) {
                 val serviceIntent = Intent(context, ReminderService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(serviceIntent)
-                } else {
-                    context.startService(serviceIntent)
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.startForegroundService(serviceIntent)
+                    } else {
+                        context.startService(serviceIntent)
+                    }
+                } catch (_: Exception) {
+                    // ব্যাকগ্রাউন্ড থেকে চালু করতে না পারলে চুপচাপ ছেড়ে দাও —
+                    // অ্যাপ খুললেই সার্ভিস চালু হবে
                 }
             }
         }

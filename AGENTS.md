@@ -16,6 +16,10 @@
 শুধু Python stdlib (tkinter) দিয়ে বানানো, কোনো pip প্যাকেজ লাগে না, ইন্টারনেট লাগে না।
 সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২।
 
+### বাগফিক্স v1.4.1 — বাংলা ভাঙা (Windows) + বাটনে ক্র্যাশ (Android)
+- **Windows বাংলা:** Tk-এর ফন্ট খোঁজা (`tkfont.families()`) ফ্রোজেন অ্যাপে সবসময় "Nirmala UI" খুঁজে পেত না, তখন ফলব্যাক ফন্ট হতো Segoe UI — যাতে বাংলা অক্ষরই নেই, তাই যুক্তাক্ষর ভেঙে আলাদা দেখাত। এখন Windows-এ সরাসরি "Nirmala UI" ব্যবহার করা হয় (Windows 10/11-এ বিল্ট-ইন), আর পুরো অ্যাপের ডিফল্ট ফন্ট `root.option_add("*Font", ...)` দিয়ে বাংলা-সক্ষম ফন্টে সেট করা থাকে। লম্বা বাংলা লেখা কার্ডে এখন ভাঁজ (wraplength) হয়, কেটে যায় না।
+- **Android ক্র্যাশ:** MainActivity ছিল সাধারণ `Activity` — Material কম্পোনেন্টের (MaterialButton, TextInputLayout, BottomNavigationView, SwitchMaterial) আসল হোস্ট `AppCompatActivity`, তাই বাটনে ক্র্যাশ করত। এখন `AppCompatActivity` + `androidx.appcompat:appcompat:1.7.0`। সাথে: সার্ভিস চালু `startServiceSafe()` দিয়ে — ব্যর্থ হলে টোস্ট দেখাবে, ক্র্যাশ করবে না; `ReminderService.onCreate()`-এ `startForeground` টাইপ স্পষ্ট করে (`FOREGROUND_SERVICE_TYPE_SPECIAL_USE`) — Android 14-এ টাইপ না মিললে চালুর সময়েই ক্র্যাশ হতো; BottomNavigationView-এ প্রোগ্রাম্যাটিক সিলেকশন আর লিসেনারকে আলাদা করা (navProgrammatic গার্ড); BootReceiver-এ সার্ভিস চালু try-catch-এ মোড়ানো।
+
 ### UI v1.4.0 — মাল্টি-পেইজ, প্রতি পেইজে কম অ্যাকশন (Windows + Android)
 - **নিয়ম:** প্রতি পেইজে যত কম অ্যাকশন দেওয়া যায় — প্রয়োজনে অনেক পেইজ থাকবে। এক পেইজে সবকিছু গাদাগাদি করে দেওয়া যাবে না।
 - **Windows:** বাম সাইডবার নেভিগেশন — হোম / অ্যালার্ম / নতুন / ইতিহাস / সেটিংস, একবারে একটা পেইজ। হোমে শুধু পরের অ্যালার্মের কাউন্টডাউন + ২টা বোতাম; অ্যালার্ম পেইজে শুধু তালিকা; নতুন পেইজে শুধু ফর্ম; ইতিহাস পেইজে শুধু তালিকা + মুছুন; সেটিংস পেইজে থিম, স্টার্টআপ, আপডেট, বের হওয়া।
@@ -93,10 +97,10 @@ gradle assembleDebug
 Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.4.0` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.4.1`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.4.1` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.4.2`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.4.0
-   git push origin v1.4.0
+   git tag v1.4.1
+   git push origin v1.4.1
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
    - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`
