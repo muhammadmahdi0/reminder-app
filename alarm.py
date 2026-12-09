@@ -69,8 +69,11 @@ if sys.platform == "win32":
         pass
 
 APP_NAME = "হালকা অ্যালার্ম"
-APP_VERSION = "1.5.1"
+APP_VERSION = "1.5.2"
 UPDATE_API_URL = "https://api.github.com/repos/muhammadmahdi0/reminder-app/releases/latest"
+# রিমোট কনফিগ — ওয়েবসাইটের মতো ডাটা: এই ফাইলটা রিপোতে বদলালেই পরের বার
+# অ্যাপ খুললে নতুন ডাটা (ঘোষণা, সেটিংস) চলে আসবে, ইনস্টল লাগবে না
+REMOTE_CONFIG_URL = "https://raw.githubusercontent.com/muhammadmahdi0/reminder-app/main/remote-config.json"
 
 THEMES = {
     "light": {
@@ -108,6 +111,7 @@ DATA_DIR = app_data_dir()
 DATA_FILE = os.path.join(DATA_DIR, "alarms.json")
 HISTORY_FILE = os.path.join(DATA_DIR, "history.json")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
+REMOTE_CONFIG_FILE = os.path.join(DATA_DIR, "remote-config.json")
 OLD_DATA_FILE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "alarms.json"
 )
@@ -352,6 +356,8 @@ class LightAlarmApp:
         _settings = self.load_settings()
         self.theme_name = _settings["theme"]
         self.auto_update = _settings["auto_update"]
+        self.dismissed_announcement = _settings["dismissed_announcement"]
+        self.remote_config = {}
         self._last_update_check = 0.0
         self.preset_colors = [
             "#0E7C5B", "#1565C0", "#C62828", "#EF6C00",
@@ -372,13 +378,14 @@ class LightAlarmApp:
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
         self.tick()
         self.root.after(5000, self.maybe_auto_check_updates)
+        self.root.after(3000, self.fetch_remote_config)
 
     @property
     def T(self):
         return THEMES[self.theme_name]
 
     def load_settings(self):
-        data = {"theme": "light", "auto_update": True}
+        data = {"theme": "light", "auto_update": True, "dismissed_announcement": ""}
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -387,6 +394,8 @@ class LightAlarmApp:
                     data["theme"] = saved["theme"]
                 if isinstance(saved.get("auto_update"), bool):
                     data["auto_update"] = saved["auto_update"]
+                if isinstance(saved.get("dismissed_announcement"), str):
+                    data["dismissed_announcement"] = saved["dismissed_announcement"]
         except Exception:
             pass
         return data
@@ -395,7 +404,8 @@ class LightAlarmApp:
         try:
             with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
                 json.dump(
-                    {"theme": self.theme_name, "auto_update": self.auto_update},
+                    {"theme": self.theme_name, "auto_update": self.auto_update,
+                     "dismissed_announcement": self.dismissed_announcement},
                     f, ensure_ascii=False,
                 )
         except Exception:
@@ -415,6 +425,7 @@ class LightAlarmApp:
         self.show_page(page)
         self.refresh_list()
         self.refresh_history()
+        self.refresh_announcement()
 
     # --- ডেটা ---
     def load_alarms(self):
@@ -592,16 +603,64 @@ class LightAlarmApp:
         self.quit_app()
 
     def maybe_auto_check_updates(self):
-        # অ্যাপ খোলার ৫ সেকেন্ড পর, তারপর প্রতি ৬ ঘণ্টায় — চুপচাপ চেক
+        # অ্যাপ খোলার ৫ সেকেন্ড পর, তারপর কনফিগের ঘণ্টা পরপর — চুপচাপ চেক
         if not self.auto_update:
             return
         now = time.time()
-        if now - self._last_update_check < 6 * 3600:
+        hours = 6
+        try:
+            hours = float((self.remote_config or {}).get("update_check_hours", 6) or 6)
+        except Exception:
+            pass
+        if now - self._last_update_check < hours * 3600:
             return
         self._last_update_check = now
         threading.Thread(
             target=lambda: self.check_for_updates(manual=False), daemon=True
         ).start()
+
+    # --- রিমোট কনফিগ: ওয়েবসাইটের মতো ডাটা আপডেট ---
+    def fetch_remote_config(self):
+        def _work():
+            data = None
+            try:
+                req = urllib.request.Request(
+                    REMOTE_CONFIG_URL, headers={"User-Agent": "LightAlarm"}
+                )
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    data = json.load(resp)
+                with open(REMOTE_CONFIG_FILE, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False)
+            except Exception:
+                try:
+                    with open(REMOTE_CONFIG_FILE, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                except Exception:
+                    data = None
+            if isinstance(data, dict):
+                self.root.after(0, lambda: self.apply_remote_config(data))
+        threading.Thread(target=_work, daemon=True).start()
+
+    def apply_remote_config(self, data):
+        self.remote_config = data
+        self.refresh_announcement()
+
+    def refresh_announcement(self):
+        if not hasattr(self, "announce_card"):
+            return
+        text = (self.remote_config or {}).get("announcement", "") or ""
+        ann_id = (self.remote_config or {}).get("announcement_id", "") or ""
+        if not text or not ann_id or ann_id == self.dismissed_announcement:
+            self.announce_card.pack_forget()
+            return
+        self.announce_label.config(text=text)
+        self.announce_card.pack(fill="x", padx=14, pady=(6, 0), before=self.home_main_card)
+        self._announce_id = ann_id
+
+    def dismiss_announcement(self):
+        self.dismissed_announcement = getattr(self, "_announce_id", "")
+        self.save_settings()
+        self.announce_card.pack_forget()
 
     # --- ট্রে ---
     def _tray_image(self):
@@ -743,7 +802,19 @@ class LightAlarmApp:
         page = tk.Frame(self.content, bg=T["bg"])
         self.pages["home"] = page
         self._page_title(page, "হোম", "পরের অ্যালার্মের জন্য অপেক্ষা করছে")
+        # ঘোষণা কার্ড — রিমোট কনফিগ থেকে আসে, ডিফল্টে লুকানো
+        self.announce_card = tk.Frame(page, bg=T["gold"], highlightthickness=0)
+        self.announce_label = tk.Label(
+            self.announce_card, text="", bg=T["gold"], fg="#1A1F1C",
+            font=bengali_font(12, bold=True), wraplength=420, justify="left",
+        )
+        self.announce_label.pack(side="left", fill="x", expand=True, padx=12, pady=10)
+        tk.Button(self.announce_card, text="ঠিক আছে", command=self.dismiss_announcement,
+                  bg=T["gold"], fg="#1A1F1C", relief="flat", bd=0,
+                  font=bengali_font(11, bold=True), cursor="hand2",
+                  padx=8, pady=4).pack(side="right", padx=8)
         _, card = self._card(page, padx=20, pady=20)
+        self.home_main_card = card.master
         tk.Label(card, text="পরের অ্যালার্ম", bg=T["card"], fg=T["muted"],
                  font=bengali_font(12, bold=True)).pack()
         self.home_next_text = tk.Label(card, text="—", bg=T["card"], fg=T["text"],

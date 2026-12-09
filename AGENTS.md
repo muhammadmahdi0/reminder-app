@@ -16,6 +16,12 @@
 শুধু Python stdlib (tkinter) দিয়ে বানানো, কোনো pip প্যাকেজ লাগে না, ইন্টারনেট লাগে না।
 সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২।
 
+### রিমোট কনফিগ v1.5.2 — ওয়েবসাইটের মতো ডাটা আপডেট
+- রিপোর `remote-config.json` ফাইলটাই "সার্ভার" — ওটা বদলালেই পরের বার অ্যাপ খুললে নতুন ডাটা চলে আসবে, কোনো ইনস্টল লাগবে না। এখন এতে আছে: `announcement` + `announcement_id` (হোম পেইজে সোনালি কার্ডে দেখায়, "ঠিক আছে" চাপলে আর দেখাবে না — Windows-এ `settings.json`-এ `dismissed_announcement`, Android-এ SharedPreferences-এ) আর `update_check_hours` (অটো-আপডেট চেক কত ঘণ্টা পরপর)।
+- Windows: `fetch_remote_config()` অ্যাপ খোলার ৩ সেকেন্ড পর চলে (ব্যাকগ্রাউন্ড থ্রেড), `%APPDATA%\LightAlarm\remote-config.json`-এ cache রাখে — ইন্টারনেট না থাকলে cache-ই দেখায়।
+- Android: `fetchRemoteConfig()` onCreate-এ চলে, cache SharedPreferences-এ (`remote_config_json`)।
+- সত্যিটা: ডাটা/কনটেন্ট এভাবেই ওয়েবসাইটের মতো আপডেট হয়। কিন্তু কোড/ফিচার/বাগফিক্স কখনো এভাবে আসতে পারে না — নেটিভ অ্যাপের কোড ডিভাইসে থাকে, তাই নতুন কোডের জন্য নতুন binary লাগবেই। সেটার জন্য v1.5.1-এর অটো-আপডেটার আছে (এক ট্যাপ + ২ সেকেন্ডের রিস্টার্ট) — নেটিভ অ্যাপে এর চেয়ে বেশি ওয়েবসাইটের মতো করা যায় না।
+
 ### অটো-আপডেট v1.5.0 — আর ইনস্টল করতে হবে না
 - **Windows:** অ্যাপ নিজেই GitHub Releases API দেখে — খোলার ৫ সেকেন্ড পর, তারপর প্রতি ৬ ঘণ্টায় (অটো আপডেট চালু থাকলে, ডিফল্ট চালু)। নতুন ভার্সন থাকলে `LightAlarm.exe` ডাউনলোড করে, একবার জিজ্ঞেস করে ("এখনই আপডেট করে আবার চালু করব?"), তারপর ছোট `update.bat` দিয়ে নিজের exe বদলে আবার চালু হয়। `.bat` অ্যাপ বন্ধের জন্য ২ সেকেন্ড অপেক্ষা করে, exe কপি করে; Program Files-এ লিখতে না পারলে PowerShell `Start-Process -Verb RunAs` দিয়ে একবার অ্যাডমিন (UAC) চায়, তারপর আবার কপি করে। অ্যালার্ম/ইতিহাস `%APPDATA%`-তে থাকে, তাই আপডেটে কিছু মুছে না। সেটিংস পেইজে অটো-আপডেট চেকবক্স (`settings.json`-এ `auto_update`) + "আপডেট চেক করুন" বোতাম (ম্যানুয়াল)। সোর্স থেকে চালালে (frozen নয়) শুধু জানাবে, বদলাবে না।
 - **Android:** অ্যাপ নিজেই Releases API দেখে (খুললে, সুইচ চালু থাকলে — SharedPreferences `auto_update`, ডিফল্ট চালু) + সেটিংসের "আপডেট চেক করুন" বোতাম। নতুন APK থাকলে ডায়ালগ → ডাউনলোড (cache-এ) → FileProvider দিয়ে ইনস্টল প্রম্পট খোলে — এক ট্যাপে "ইনস্টল" চাপলেই আপডেট। Android সাইডলোড করা অ্যাপ চুপচাপ আপডেট করতে দেয় না, তাই একটা ট্যাপ লাগবেই। `INTERNET` অনুমতি + FileProvider (`@xml/file_paths`, cache-path) যোগ করা হয়েছে।
@@ -23,6 +29,9 @@
 
 ### বাগফিক্স v1.4.1 — বাংলা ভাঙা (Windows) + বাটনে ক্র্যাশ (Android)
 - **Windows বাংলা:** Tk-এর ফন্ট খোঁজা (`tkfont.families()`) ফ্রোজেন অ্যাপে সবসময় "Nirmala UI" খুঁজে পেত না, তখন ফলব্যাক ফন্ট হতো Segoe UI — যাতে বাংলা অক্ষরই নেই, তাই যুক্তাক্ষর ভেঙে আলাদা দেখাত। এখন Windows-এ সরাসরি "Nirmala UI" ব্যবহার করা হয় (Windows 10/11-এ বিল্ট-ইন), আর পুরো অ্যাপের ডিফল্ট ফন্ট `root.option_add("*Font", ...)` দিয়ে বাংলা-সক্ষম ফন্টে সেট করা থাকে। লম্বা বাংলা লেখা কার্ডে এখন ভাঁজ (wraplength) হয়, কেটে যায় না।
+### বাগফিক্স v1.5.2 — Android Build APK ফেইল (v1.5.1)
+- v1.5.1-এ build-windows পাস করেছিল, build-android "Build APK" ধাপে ফেইল — কারণ `versionTuple(latest) <= versionTuple(current)`। Kotlin-এ `List` Comparable নয়, তাই `<=` কম্পাইলই হয় না। এখন `isNewerVersion()` সংখ্যা ধরে ধরে তুলনা করে। মনে রাখো: Kotlin-এ List-এ `<`/`<=`/`>` চলে না।
+
 - **Android ক্র্যাশ:** MainActivity ছিল সাধারণ `Activity` — Material কম্পোনেন্টের (MaterialButton, TextInputLayout, BottomNavigationView, SwitchMaterial) আসল হোস্ট `AppCompatActivity`, তাই বাটনে ক্র্যাশ করত। এখন `AppCompatActivity` + `androidx.appcompat:appcompat:1.7.0`। সাথে: সার্ভিস চালু `startServiceSafe()` দিয়ে — ব্যর্থ হলে টোস্ট দেখাবে, ক্র্যাশ করবে না; `ReminderService.onCreate()`-এ `startForeground` টাইপ স্পষ্ট করে (`FOREGROUND_SERVICE_TYPE_SPECIAL_USE`) — Android 14-এ টাইপ না মিললে চালুর সময়েই ক্র্যাশ হতো; BottomNavigationView-এ প্রোগ্রাম্যাটিক সিলেকশন আর লিসেনারকে আলাদা করা (navProgrammatic গার্ড); BootReceiver-এ সার্ভিস চালু try-catch-এ মোড়ানো।
 
 ### UI v1.4.0 — মাল্টি-পেইজ, প্রতি পেইজে কম অ্যাকশন (Windows + Android)
@@ -102,10 +111,10 @@ gradle assembleDebug
 Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.5.1` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.2`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.5.2` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.3`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.5.1
-   git push origin v1.5.1
+   git tag v1.5.2
+   git push origin v1.5.2
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
    - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`

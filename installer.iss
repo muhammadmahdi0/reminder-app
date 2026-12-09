@@ -5,7 +5,7 @@
 ; ওই ফোল্ডার ছোঁয় না, তাই আপডেট / রি-ইনস্টল করলেও সবকিছু থেকে যায়।
 
 #define MyAppName "Light Alarm"
-#define MyAppVersion "1.5.1"
+#define MyAppVersion "1.5.2"
 #define MyAppPublisher "Light Alarm"
 #define MyAppExeName "LightAlarm.exe"
 

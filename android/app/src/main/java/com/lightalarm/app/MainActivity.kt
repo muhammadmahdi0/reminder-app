@@ -172,6 +172,7 @@ class MainActivity : AppCompatActivity() {
         refreshHistory()
         handler.post(statusTick)
         handler.postDelayed({ maybeAutoCheckUpdates() }, 5000)
+        fetchRemoteConfig()
     }
 
     override fun onResume() {
@@ -386,8 +387,73 @@ class MainActivity : AppCompatActivity() {
         v.trim().removePrefix("v").split(".")
             .mapNotNull { it.toIntOrNull() }
 
+    // List-এ <= চলে না (Kotlin-এ List Comparable নয়) — v1.5.1-এ এখানেই
+    // Build APK ফেইল করেছিল। সংখ্যা ধরে ধরে তুলনা করো।
+    private fun isNewerVersion(latest: String, current: String): Boolean {
+        val a = versionTuple(latest)
+        val b = versionTuple(current)
+        val n = maxOf(a.size, b.size)
+        for (i in 0 until n) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
     private fun maybeAutoCheckUpdates() {
         if (isAutoUpdateOn()) checkForUpdates(manual = false)
+    }
+
+    // --- রিমোট কনফিগ: ওয়েবসাইটের মতো ডাটা আপডেট ---
+    // রিপোর remote-config.json ফাইলটাই "সার্ভার" — ওটা বদলালেই পরের বার
+    // অ্যাপ খুললে নতুন ঘোষণা/সেটিংস চলে আসবে, কোনো ইনস্টল লাগবে না।
+    // ইন্টারনেট না থাকলে আগের সেভ করা কপি (cache) ব্যবহার হবে।
+    private fun fetchRemoteConfig() {
+        Thread {
+            try {
+                val conn = URL(
+                    "https://raw.githubusercontent.com/muhammadmahdi0/reminder-app/main/remote-config.json"
+                ).openConnection() as HttpURLConnection
+                conn.setRequestProperty("User-Agent", "LightAlarm")
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                val raw = conn.inputStream.bufferedReader().readText()
+                val json = JSONObject(raw)
+                getSharedPreferences("light_alarm", MODE_PRIVATE)
+                    .edit().putString("remote_config_json", raw).apply()
+                runOnUiThread { applyRemoteConfig(json) }
+            } catch (_: Exception) {
+                // অফলাইন: সেভ করা কপি থাকলে সেটাই দেখাও
+                try {
+                    val raw = getSharedPreferences("light_alarm", MODE_PRIVATE)
+                        .getString("remote_config_json", null) ?: return@Thread
+                    val json = JSONObject(raw)
+                    runOnUiThread { applyRemoteConfig(json) }
+                } catch (_: Exception) {
+                }
+            }
+        }.start()
+    }
+
+    private fun applyRemoteConfig(json: JSONObject) {
+        val announcement = json.optString("announcement", "")
+        val announcementId = json.optString("announcement_id", "")
+        val prefs = getSharedPreferences("light_alarm", MODE_PRIVATE)
+        val dismissed = prefs.getString("dismissed_announcement", "")
+        val card = findViewById<View>(R.id.announcementCard)
+        if (announcement.isBlank() || announcementId.isBlank() ||
+            announcementId == dismissed
+        ) {
+            card.visibility = View.GONE
+            return
+        }
+        findViewById<TextView>(R.id.tvAnnouncement).text = announcement
+        card.visibility = View.VISIBLE
+        findViewById<Button>(R.id.btnDismissAnnouncement).setOnClickListener {
+            prefs.edit().putString("dismissed_announcement", announcementId).apply()
+            card.visibility = View.GONE
+        }
     }
 
     private fun checkForUpdates(manual: Boolean) {
@@ -414,7 +480,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 val current = currentVersion()
                 if (latest.isEmpty() || apkUrl.isNullOrEmpty() ||
-                    versionTuple(latest) <= versionTuple(current)
+                    !isNewerVersion(latest, current)
                 ) {
                     if (manual) {
                         runOnUiThread {
