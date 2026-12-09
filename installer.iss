@@ -5,7 +5,7 @@
 ; ওই ফোল্ডার ছোঁয় না, তাই আপডেট / রি-ইনস্টল করলেও সবকিছু থেকে যায়।
 
 #define MyAppName "Light Alarm"
-#define MyAppVersion "1.3.0"
+#define MyAppVersion "1.4.0"
 #define MyAppPublisher "Light Alarm"
 #define MyAppExeName "LightAlarm.exe"
 
@@ -22,7 +22,12 @@ OutputBaseFilename=LightAlarm-Setup
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
+; অ্যাডমিন পারমিশন (UAC) চাইবে — Program Files-এ লেখা আর আপডেটের জন্য এটা লাগবেই
 PrivilegesRequired=admin
+; আপডেটের সময় চলমান অ্যাপ থাকলে ইনস্টলার বন্ধ করতে বলবে (অ্যাপ নিজে এই মিউটেক্স বানায়)
+AppMutex=LightAlarmAppMutex
+CloseApplications=yes
+RestartApplications=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
 [Languages]

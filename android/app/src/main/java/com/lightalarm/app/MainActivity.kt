@@ -22,6 +22,7 @@ import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import android.content.res.ColorStateList
 import java.text.SimpleDateFormat
@@ -40,7 +41,10 @@ class MainActivity : Activity() {
     private lateinit var etMinutes: EditText
     private lateinit var colorRow: LinearLayout
     private lateinit var listContainer: LinearLayout
+    private lateinit var historyContainer: LinearLayout
     private lateinit var tvStatus: TextView
+    private lateinit var bottomNav: BottomNavigationView
+    private val pages = mutableMapOf<String, View>()
 
     private val handler = Handler(Looper.getMainLooper())
     private val statusTick = object : Runnable {
@@ -58,7 +62,39 @@ class MainActivity : Activity() {
         etMinutes = findViewById(R.id.etMinutes)
         colorRow = findViewById(R.id.colorRow)
         listContainer = findViewById(R.id.listContainer)
+        historyContainer = findViewById(R.id.historyContainer)
         tvStatus = findViewById(R.id.tvStatus)
+        bottomNav = findViewById(R.id.bottomNav)
+
+        // পেইজ: হোম / অ্যালার্ম / নতুন / ইতিহাস / সেটিংস — একবারে একটা
+        pages["home"] = findViewById(R.id.pageHome)
+        pages["alarms"] = findViewById(R.id.pageAlarms)
+        pages["add"] = findViewById(R.id.pageAdd)
+        pages["history"] = findViewById(R.id.pageHistory)
+        pages["settings"] = findViewById(R.id.pageSettings)
+        bottomNav.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_home -> showPage("home")
+                R.id.nav_alarms -> showPage("alarms")
+                R.id.nav_add -> showPage("add")
+                R.id.nav_history -> showPage("history")
+                R.id.nav_settings -> showPage("settings")
+                else -> false
+            }
+        }
+        findViewById<Button>(R.id.btnGoAdd).setOnClickListener { showPage("add") }
+        findViewById<Button>(R.id.btnGoAlarms).setOnClickListener { showPage("alarms") }
+        findViewById<Button>(R.id.btnClearHistory).setOnClickListener {
+            HistoryStore.clear(this)
+            refreshHistory()
+        }
+        findViewById<Button>(R.id.btnCheckUpdate).setOnClickListener {
+            val intent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://github.com/muhammadmahdi0/reminder-app/releases/latest")
+            )
+            startActivity(intent)
+        }
 
         buildColorRow()
 
@@ -109,13 +145,53 @@ class MainActivity : Activity() {
             }
         }
 
+        showPage("home")
         refreshList()
+        refreshHistory()
         handler.post(statusTick)
     }
 
     override fun onResume() {
         super.onResume()
         refreshList()
+        refreshHistory()
+    }
+
+    private fun showPage(key: String): Boolean {
+        for ((k, v) in pages) {
+            v.visibility = if (k == key) View.VISIBLE else View.GONE
+        }
+        val itemId = when (key) {
+            "home" -> R.id.nav_home
+            "alarms" -> R.id.nav_alarms
+            "add" -> R.id.nav_add
+            "history" -> R.id.nav_history
+            else -> R.id.nav_settings
+        }
+        if (bottomNav.selectedItemId != itemId) bottomNav.selectedItemId = itemId
+        if (key == "alarms") refreshList()
+        if (key == "history") refreshHistory()
+        return true
+    }
+
+    private fun refreshHistory() {
+        historyContainer.removeAllViews()
+        val list = HistoryStore.load(this)
+        if (list.isEmpty()) {
+            val tv = TextView(this)
+            tv.text = "এখনো কোনো অ্যালার্ম বাজেনি।"
+            tv.setTextColor(android.graphics.Color.GRAY)
+            tv.textSize = 14f
+            historyContainer.addView(tv)
+            return
+        }
+        for (h in list.takeLast(50).reversed()) {
+            val tv = TextView(this)
+            tv.text = "${h.time}  —  ${h.text}  (${h.minutes} মিনিট)"
+            tv.textSize = 14f
+            tv.setPadding(0, 12, 0, 12)
+            historyContainer.addView(tv)
+        }
     }
 
     override fun onDestroy() {
@@ -165,6 +241,7 @@ class MainActivity : Activity() {
         etText.setText("")
         refreshList()
         startServiceIfNeeded()
+        showPage("alarms")
     }
 
     private fun refreshList() {

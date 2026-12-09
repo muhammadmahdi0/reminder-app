@@ -112,6 +112,7 @@ class ReminderService : Service() {
         for (r in list) {
             if (r.enabled && now >= r.nextTime) {
                 showOverlay(r.text, r.color)
+                HistoryStore.log(this, r.text, r.minutes)
                 r.nextTime = now + r.minutes * 60L * 1000
                 changed = true
             }

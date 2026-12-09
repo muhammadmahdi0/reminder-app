@@ -16,6 +16,12 @@
 শুধু Python stdlib (tkinter) দিয়ে বানানো, কোনো pip প্যাকেজ লাগে না, ইন্টারনেট লাগে না।
 সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২।
 
+### UI v1.4.0 — মাল্টি-পেইজ, প্রতি পেইজে কম অ্যাকশন (Windows + Android)
+- **নিয়ম:** প্রতি পেইজে যত কম অ্যাকশন দেওয়া যায় — প্রয়োজনে অনেক পেইজ থাকবে। এক পেইজে সবকিছু গাদাগাদি করে দেওয়া যাবে না।
+- **Windows:** বাম সাইডবার নেভিগেশন — হোম / অ্যালার্ম / নতুন / ইতিহাস / সেটিংস, একবারে একটা পেইজ। হোমে শুধু পরের অ্যালার্মের কাউন্টডাউন + ২টা বোতাম; অ্যালার্ম পেইজে শুধু তালিকা; নতুন পেইজে শুধু ফর্ম; ইতিহাস পেইজে শুধু তালিকা + মুছুন; সেটিংস পেইজে থিম, স্টার্টআপ, আপডেট, বের হওয়া।
+- **Android:** নিচে BottomNavigationView — হোম / অ্যালার্ম / নতুন / ইতিহাস / সেটিংস, একই পেইজ ভাগ। ইতিহাস পেইজ নতুন — `HistoryStore` (SharedPreferences) + সার্ভিস বাজলেই লগ করে।
+- **অ্যাডমিন আপডেট (Windows):** ইনস্টলারে `PrivilegesRequired=admin` (UAC) + `AppMutex=LightAlarmAppMutex` + `CloseApplications=yes` — আপডেটের সময় চলমান অ্যাপ বন্ধ করতে বলবে, Program Files ওভাররাইট করতে পারবে। অ্যাপ চালু হতেই `CreateMutexW("LightAlarmAppMutex")` বানায়। সেটিংস পেইজের "আপডেট চেক করুন" GitHub Releases API দেখে, নতুন ভার্সন থাকলে ইনস্টলার ডাউনলোড করে `ShellExecuteW runas` (অ্যাডমিন) দিয়ে চালায়, তারপর অ্যাপ নিজে বন্ধ হয়। Android-এ আপডেট বোতাম Releases পেইজ খুলে দেয়।
+
 ### UI রিডিজাইন v1.3.0 — মডার্ন (Windows + Android দুটোতেই)
 - **প্যালেট:** সাইটের সবুজ-সোনালি — প্রাইমারি `#0E7C5B`, সোনালি `#C9A227`, ব্যাকগ্রাউন্ড `#F2F7F1` (লাইট) / `#121613` (ডার্ক)।
 - **Windows:** কাস্টম tkinter UI — সবুজ হেডার ব্যানার + সোনালি লাইন, সাদা কার্ডে নতুন অ্যালার্ম, প্রতিটা অ্যালার্ম নিজের কার্ডে (রঙের স্ট্রিপ + স্ট্যাটাস পিল + চালু/বন্ধ, এখনই দেখান, মুছুন বোতাম), স্ক্রল করা যায়, ডার্ক / লাইট টগল বোতাম (🌙/☀️, `settings.json`-এ সেভ থাকে)। Treeview আর ব্যবহার করা হয় না — পুরনো দেখাত।
@@ -29,7 +35,7 @@
 - **স্টার্টআপ:** অ্যাপের চেকবক্স বা ইনস্টলারের স্টার্টআপ টাস্ক — Registry `HKCU\...\Run\LightAlarm`-এ লেখে।
 
 ### Android (ফোন)
-নেটিভ Kotlin অ্যাপ, `android/` ফোল্ডারে। কোনো বাড়তি লাইব্রেরি নেই (শুধু androidx.core)।
+নেটিভ Kotlin অ্যাপ, `android/` ফোল্ডারে। লাইব্রেরি: androidx.core + Material 3 (`com.google.android.material:material:1.12.0`)।
 - ফোরগ্রাউন্ড সার্ভিস (`ReminderService`) প্রতি সেকেন্ডে চেক করে, সময় হলে ওভারলে দেখায়
 - ওভারলে: `WindowManager` + `TYPE_APPLICATION_OVERLAY`, ব্যাকগ্রাউন্ড View-এ `alpha = 0.5f`, তার উপর ১০০% অস্বচ্ছ বড় লেখা
 - সাউন্ড: `ToneGenerator` (STREAM_ALARM, ভলিউম ২৫/১০০), ১৮০ ms x ২
@@ -87,10 +93,10 @@ gradle assembleDebug
 Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.3.0` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.3.1`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.4.0` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.4.1`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.3.0
-   git push origin v1.3.0
+   git tag v1.4.0
+   git push origin v1.4.0
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
    - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`
