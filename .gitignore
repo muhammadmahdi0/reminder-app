@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+alarms.json
+dist/
+build/
+*.spec
+LightAlarm.exe
