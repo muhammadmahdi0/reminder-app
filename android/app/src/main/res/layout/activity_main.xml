@@ -373,9 +373,17 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="বর্তমান ভার্সন: v1.4.1"
+                            android:text="বর্তমান ভার্সন: v1.5.0"
                             android:textColor="@color/muted"
                             android:textSize="13sp" />
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/switchAutoUpdate"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="অ্যাপ খুললে আপডেট চেক করবে"
+                            android:textColor="?attr/colorOnSurface" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnCheckUpdate"

@@ -69,7 +69,7 @@ if sys.platform == "win32":
         pass
 
 APP_NAME = "হালকা অ্যালার্ম"
-APP_VERSION = "1.4.1"
+APP_VERSION = "1.5.0"
 UPDATE_API_URL = "https://api.github.com/repos/muhammadmahdi0/reminder-app/releases/latest"
 
 THEMES = {
@@ -349,7 +349,10 @@ class LightAlarmApp:
         self.overlay_queue = []
         self.selected_color = "#0e7c5b"
         self.tray_icon = None
-        self.theme_name = self.load_settings()
+        _settings = self.load_settings()
+        self.theme_name = _settings["theme"]
+        self.auto_update = _settings["auto_update"]
+        self._last_update_check = 0.0
         self.preset_colors = [
             "#0E7C5B", "#1565C0", "#C62828", "#EF6C00",
             "#6A1B9A", "#00838F", "#AD1457", "#C9A227",
@@ -368,31 +371,40 @@ class LightAlarmApp:
         self.setup_tray()
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
         self.tick()
+        self.root.after(5000, self.maybe_auto_check_updates)
 
     @property
     def T(self):
         return THEMES[self.theme_name]
 
     def load_settings(self):
+        data = {"theme": "light", "auto_update": True}
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict) and data.get("theme") in THEMES:
-                return data["theme"]
+                saved = json.load(f)
+            if isinstance(saved, dict):
+                if saved.get("theme") in THEMES:
+                    data["theme"] = saved["theme"]
+                if isinstance(saved.get("auto_update"), bool):
+                    data["auto_update"] = saved["auto_update"]
         except Exception:
             pass
-        return "light"
+        return data
 
     def save_settings(self):
         try:
             with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-                json.dump({"theme": self.theme_name}, f, ensure_ascii=False)
+                json.dump(
+                    {"theme": self.theme_name, "auto_update": self.auto_update},
+                    f, ensure_ascii=False,
+                )
         except Exception:
             pass
 
     def toggle_theme(self):
         self.theme_name = "dark" if self.theme_name == "light" else "light"
         self.save_settings()
+        self.auto_update_var.set(self.auto_update)
         self._pending_text = self.text_entry.get() if hasattr(self, "text_entry") else "পানি খান"
         page = self.current_page
         for w in self.root.winfo_children():
@@ -466,9 +478,15 @@ class LightAlarmApp:
         self.save_history()
         self.refresh_history()
 
-    # --- আপডেট চেক (অ্যাডমিন ইনস্টলার দিয়ে) ---
-    def check_for_updates(self):
-        self.update_label.config(text="আপডেট চেক করা হচ্ছে…")
+    # --- অটো-আপডেট: আর ইনস্টল করতে হবে না ---
+    # অ্যাপ নিজেই GitHub Releases দেখে, নতুন ভার্সনের exe ডাউনলোড করে,
+    # ছোট একটা আপডেটার স্ক্রিপ্ট দিয়ে নিজের exe বদলে আবার চালু হয়।
+    # Program Files-এ থাকলে আপডেটার একবার অ্যাডমিন পারমিশন (UAC) চাইবে,
+    # নইলে চুপচাপ বদলে যাবে। অ্যালার্ম ও ইতিহাস %APPDATA%-তে থাকে, তাই
+    # আপডেটে কিছু মুছবে না।
+
+    def check_for_updates(self, manual=False):
+        """নতুন ভার্সন আছে কিনা দেখে। manual=True হলে ফলাফল সবসময় জানাবে।"""
         def _work():
             try:
                 req = urllib.request.Request(
@@ -479,53 +497,111 @@ class LightAlarmApp:
                 latest = str(data.get("tag_name", "")).lstrip("v")
                 assets = {a.get("name"): a.get("browser_download_url")
                           for a in data.get("assets", [])}
-                url = assets.get("LightAlarm-Setup.exe")
+                url = assets.get("LightAlarm.exe")
                 if not latest or _version_tuple(latest) <= _version_tuple(APP_VERSION):
-                    self.root.after(0, lambda: (
-                        self.update_label.config(text=f"সর্বশেষ ভার্সনই আছে (v{APP_VERSION})"),
-                        messagebox.showinfo("আপডেট", f"আপনার কাছে সর্বশেষ ভার্সনই আছে (v{APP_VERSION})।"),
-                    ))
+                    if manual:
+                        self.root.after(0, lambda: (
+                            self.update_label.config(text=f"সর্বশেষ ভার্সনই আছে (v{APP_VERSION})"),
+                            messagebox.showinfo("আপডেট", f"আপনার কাছে সর্বশেষ ভার্সনই আছে (v{APP_VERSION})।"),
+                        ))
                     return
                 if not url:
-                    raise ValueError("ইনস্টলার লিংক পাওয়া যায়নি")
-                def _ask():
-                    if not messagebox.askyesno(
-                        "আপডেট এসেছে",
-                        f"নতুন ভার্সন v{latest} এসেছে (এখন v{APP_VERSION})।\n"
-                        "ইনস্টলার ডাউনলোড করে ইনস্টল করবেন?\n"
-                        "ইনস্টলের সময় অ্যাডমিন পারমিশন (UAC) চাইবে।",
-                    ):
-                        self.update_label.config(text=f"নতুন ভার্সন v{latest} আছে — পরে ইনস্টল করা যাবে।")
-                        return
-                    self.update_label.config(text="ইনস্টলার ডাউনলোড করা হচ্ছে…")
-                    threading.Thread(target=lambda: self._download_and_install(url), daemon=True).start()
-                self.root.after(0, _ask)
+                    raise ValueError("নতুন exe-র লিংক পাওয়া যায়নি")
+                if not getattr(sys, "frozen", False):
+                    # সোর্স থেকে চালানো হচ্ছে — exe বদলানোর কিছু নেই
+                    if manual:
+                        self.root.after(0, lambda: messagebox.showinfo(
+                            "আপডেট",
+                            f"নতুন ভার্সন v{latest} এসেছে।\n"
+                            "ইনস্টল করা অ্যাপে (LightAlarm.exe) অটো আপডেট হবে।",
+                        ))
+                    return
+                self.root.after(0, lambda: self.update_label.config(
+                    text=f"নতুন ভার্সন v{latest} ডাউনলোড করা হচ্ছে…"))
+                threading.Thread(
+                    target=lambda: self._download_exe_and_apply(url, latest),
+                    daemon=True,
+                ).start()
             except Exception as e:
-                self.root.after(0, lambda e=e: (
-                    self.update_label.config(text="আপডেট চেক করা যায়নি — ইন্টারনেট দেখুন।"),
-                    messagebox.showwarning("আপডেট", f"আপডেট চেক করা যায়নি:\n{e}"),
-                ))
+                if manual:
+                    self.root.after(0, lambda e=e: (
+                        self.update_label.config(text="আপডেট চেক করা যায়নি — ইন্টারনেট দেখুন।"),
+                        messagebox.showwarning("আপডেট", f"আপডেট চেক করা যায়নি:\n{e}"),
+                    ))
         threading.Thread(target=_work, daemon=True).start()
 
-    def _download_and_install(self, url):
+    def _download_exe_and_apply(self, url, latest):
         try:
-            path = os.path.join(tempfile.gettempdir(), "LightAlarm-Setup.exe")
+            upd_dir = os.path.join(tempfile.gettempdir(), "LightAlarm-update")
+            os.makedirs(upd_dir, exist_ok=True)
+            path = os.path.join(upd_dir, "LightAlarm.exe")
             req = urllib.request.Request(url, headers={"User-Agent": "LightAlarm"})
-            with urllib.request.urlopen(req, timeout=60) as resp, open(path, "wb") as f:
+            with urllib.request.urlopen(req, timeout=120) as resp, open(path, "wb") as f:
                 shutil.copyfileobj(resp, f)
-            # অ্যাডমিন হিসেবে (runas) চালানো — UAC প্রম্পট আসবে
-            if sys.platform == "win32":
-                import ctypes
-                ctypes.windll.shell32.ShellExecuteW(None, "runas", path, None, None, 1)
-            else:
-                subprocess.Popen([path])
-            # ইনস্টলার যাতে অ্যাপ বন্ধ পায়, অ্যাপ নিজে বন্ধ হয়ে যাবে
-            self.root.after(1000, self.quit_app)
+            self.root.after(0, lambda: self._ask_apply_update(path, latest))
         except Exception as e:
             self.root.after(0, lambda e=e: (
-                self.update_label.config(text="ইনস্টলার ডাউনলোড করা যায়নি।"),
-                messagebox.showwarning("আপডেট", f"ইনস্টলার ডাউনলোড করা যায়নি:\n{e}"),
+                self.update_label.config(text="আপডেট ডাউনলোড করা যায়নি।"),
+                messagebox.showwarning("আপডেট", f"আপডেট ডাউনলোড করা যায়নি:\n{e}"),
             ))
+
+    def _ask_apply_update(self, new_exe_path, latest):
+        if not messagebox.askyesno(
+            "আপডেট এসেছে",
+            f"নতুন ভার্সন v{latest} ডাউনলোড হয়েছে (এখন v{APP_VERSION})।\n"
+            "এখনই আপডেট করে অ্যাপ আবার চালু করব?\n"
+            "ইনস্টল করতে হবে না — অ্যাপ নিজেই নিজেকে বদলে নেবে।",
+        ):
+            self.update_label.config(text=f"নতুন ভার্সন v{latest} ডাউনলোড আছে — পরে আপডেট করা যাবে।")
+            return
+        self._apply_update(new_exe_path)
+
+    def _apply_update(self, new_exe_path):
+        """ছোট আপডেটার .bat লিখে চালায়, তারপর অ্যাপ নিজে বন্ধ হয়।
+        .bat অ্যাপ বন্ধ হওয়ার জন্য ২ সেকেন্ড অপেক্ষা করে, exe বদলায়,
+        Program Files-এ লিখতে না পারলে একবার অ্যাডমিন (UAC) চায়,
+        তারপর নতুন ভার্সন চালু করে।"""
+        if sys.platform != "win32":
+            return
+        target = sys.executable
+        upd_dir = os.path.dirname(new_exe_path)
+        bat_path = os.path.join(upd_dir, "update.bat")
+        bat = (
+            "@echo off\r\n"
+            f'set "TARGET={target}"\r\n'
+            f'set "NEWFILE={new_exe_path}"\r\n'
+            'if "%1"=="elevated" goto docopy\r\n'
+            "timeout /t 2 /nobreak >nul\r\n"
+            'copy /y "%NEWFILE%" "%TARGET%" >nul 2>&1\r\n'
+            "if not errorlevel 1 goto done\r\n"
+            "powershell -NoProfile -Command \"Start-Process -FilePath '%~f0' -Verb RunAs -ArgumentList 'elevated'\"\r\n"
+            "exit /b\r\n"
+            ":docopy\r\n"
+            "timeout /t 2 /nobreak >nul\r\n"
+            'copy /y "%NEWFILE%" "%TARGET%" >nul 2>&1\r\n'
+            ":done\r\n"
+            'start "" "%TARGET%"\r\n'
+        )
+        try:
+            with open(bat_path, "w", encoding="utf-8") as f:
+                f.write(bat)
+            os.startfile(bat_path)
+        except Exception as e:
+            messagebox.showwarning("আপডেট", f"আপডেট চালু করা যায়নি:\n{e}")
+            return
+        self.quit_app()
+
+    def maybe_auto_check_updates(self):
+        # অ্যাপ খোলার ৫ সেকেন্ড পর, তারপর প্রতি ৬ ঘণ্টায় — চুপচাপ চেক
+        if not self.auto_update:
+            return
+        now = time.time()
+        if now - self._last_update_check < 6 * 3600:
+            return
+        self._last_update_check = now
+        threading.Thread(
+            target=lambda: self.check_for_updates(manual=False), daemon=True
+        ).start()
 
     # --- ট্রে ---
     def _tray_image(self):
@@ -821,9 +897,18 @@ class LightAlarmApp:
         self.update_label = tk.Label(upd, text="", bg=T["card"], fg=T["muted"],
                                      font=bengali_font(11))
         self.update_label.pack(anchor="w", pady=(4, 0))
-        self._btn(upd, "🔄  আপডেট চেক করুন", self.check_for_updates).pack(
+        self.auto_update_var = tk.BooleanVar(value=self.auto_update)
+        tk.Checkbutton(
+            upd, text="নতুন ভার্সন এলে নিজে ডাউনলোড করবে (অটো আপডেট)",
+            variable=self.auto_update_var, command=self.toggle_auto_update,
+            bg=T["card"], fg=T["text"], selectcolor=T["card"],
+            activebackground=T["card"], font=bengali_font(12),
+            cursor="hand2",
+        ).pack(anchor="w", pady=(6, 0))
+        self._btn(upd, "🔄  আপডেট চেক করুন",
+                  lambda: self.check_for_updates(manual=True)).pack(
             anchor="w", pady=(10, 0))
-        tk.Label(upd, text="নতুন ভার্সন থাকলে ইনস্টলার ডাউনলোড হবে আর\nঅ্যাডমিন পারমিশন (UAC) চেয়ে ইনস্টল হবে।",
+        tk.Label(upd, text="আপডেট করতে আর ইনস্টল করতে হবে না — অ্যাপ নিজেই\nনতুন ভার্সন ডাউনলোড করে নিজেকে বদলে আবার চালু হবে।\nProgram Files-এ থাকলে একবার অ্যাডমিন পারমিশন (UAC) চাইবে।",
                  bg=T["card"], fg=T["muted"], font=bengali_font(11)).pack(anchor="w", pady=(6, 0))
 
         self._btn(page, "❌  পুরো বন্ধ করুন", self.quit_app,
@@ -839,6 +924,12 @@ class LightAlarmApp:
     def select_color(self, hex_c):
         self.selected_color = hex_c
         self._mark_selected_color()
+
+    def toggle_auto_update(self):
+        self.auto_update = self.auto_update_var.get()
+        self.save_settings()
+        if self.auto_update:
+            self.maybe_auto_check_updates()
 
     def toggle_startup(self):
         ok = set_startup(self.startup_var.get())
@@ -984,6 +1075,8 @@ class LightAlarmApp:
                 changed = True
         if changed:
             self.refresh_list()
+
+        self.maybe_auto_check_updates()
 
         # হোম পেইজের কাউন্টডাউন
         upcoming = [a for a in self.alarms if a.get("enabled")]

@@ -16,6 +16,11 @@
 শুধু Python stdlib (tkinter) দিয়ে বানানো, কোনো pip প্যাকেজ লাগে না, ইন্টারনেট লাগে না।
 সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২।
 
+### অটো-আপডেট v1.5.0 — আর ইনস্টল করতে হবে না
+- **Windows:** অ্যাপ নিজেই GitHub Releases API দেখে — খোলার ৫ সেকেন্ড পর, তারপর প্রতি ৬ ঘণ্টায় (অটো আপডেট চালু থাকলে, ডিফল্ট চালু)। নতুন ভার্সন থাকলে `LightAlarm.exe` ডাউনলোড করে, একবার জিজ্ঞেস করে ("এখনই আপডেট করে আবার চালু করব?"), তারপর ছোট `update.bat` দিয়ে নিজের exe বদলে আবার চালু হয়। `.bat` অ্যাপ বন্ধের জন্য ২ সেকেন্ড অপেক্ষা করে, exe কপি করে; Program Files-এ লিখতে না পারলে PowerShell `Start-Process -Verb RunAs` দিয়ে একবার অ্যাডমিন (UAC) চায়, তারপর আবার কপি করে। অ্যালার্ম/ইতিহাস `%APPDATA%`-তে থাকে, তাই আপডেটে কিছু মুছে না। সেটিংস পেইজে অটো-আপডেট চেকবক্স (`settings.json`-এ `auto_update`) + "আপডেট চেক করুন" বোতাম (ম্যানুয়াল)। সোর্স থেকে চালালে (frozen নয়) শুধু জানাবে, বদলাবে না।
+- **Android:** অ্যাপ নিজেই Releases API দেখে (খুললে, সুইচ চালু থাকলে — SharedPreferences `auto_update`, ডিফল্ট চালু) + সেটিংসের "আপডেট চেক করুন" বোতাম। নতুন APK থাকলে ডায়ালগ → ডাউনলোড (cache-এ) → FileProvider দিয়ে ইনস্টল প্রম্পট খোলে — এক ট্যাপে "ইনস্টল" চাপলেই আপডেট। Android সাইডলোড করা অ্যাপ চুপচাপ আপডেট করতে দেয় না, তাই একটা ট্যাপ লাগবেই। `INTERNET` অনুমতি + FileProvider (`@xml/file_paths`, cache-path) যোগ করা হয়েছে।
+- **Android সাইনিং (খুব জরুরি):** একই সাইনিং কি না থাকলে পুরনো APK-র উপরে আপডেট বসে না — "App not installed" হয়, আনইনস্টল করে আবার ইনস্টল করতে হয় (অ্যালার্ম মুছে যায়)। তাই রিলিজ কি বানানো হয়েছে (PKCS#12, alias `lightalarm`, ২৫ বছর) — ফাইল Pip-এর মেশিনে `~/workspace/lightalarm-keystore/`-এ, রিপোতে নেই, কখনো কমিট করবে না। GitHub Secrets-এ ৪টা Secret লাগে: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` — মানগুলো `github-secrets.md` ফাইলে (একই ফোল্ডারে)। Secret থাকলে workflow `assembleRelease` (সাইন করা APK) বানায়, না থাকলে আগের মতো `assembleDebug`। কি হারিয়ে গেলে আর আপডেট পথ থাকবে না — ব্যাকআপ যত্নে রাখতে হবে।
+
 ### বাগফিক্স v1.4.1 — বাংলা ভাঙা (Windows) + বাটনে ক্র্যাশ (Android)
 - **Windows বাংলা:** Tk-এর ফন্ট খোঁজা (`tkfont.families()`) ফ্রোজেন অ্যাপে সবসময় "Nirmala UI" খুঁজে পেত না, তখন ফলব্যাক ফন্ট হতো Segoe UI — যাতে বাংলা অক্ষরই নেই, তাই যুক্তাক্ষর ভেঙে আলাদা দেখাত। এখন Windows-এ সরাসরি "Nirmala UI" ব্যবহার করা হয় (Windows 10/11-এ বিল্ট-ইন), আর পুরো অ্যাপের ডিফল্ট ফন্ট `root.option_add("*Font", ...)` দিয়ে বাংলা-সক্ষম ফন্টে সেট করা থাকে। লম্বা বাংলা লেখা কার্ডে এখন ভাঁজ (wraplength) হয়, কেটে যায় না।
 - **Android ক্র্যাশ:** MainActivity ছিল সাধারণ `Activity` — Material কম্পোনেন্টের (MaterialButton, TextInputLayout, BottomNavigationView, SwitchMaterial) আসল হোস্ট `AppCompatActivity`, তাই বাটনে ক্র্যাশ করত। এখন `AppCompatActivity` + `androidx.appcompat:appcompat:1.7.0`। সাথে: সার্ভিস চালু `startServiceSafe()` দিয়ে — ব্যর্থ হলে টোস্ট দেখাবে, ক্র্যাশ করবে না; `ReminderService.onCreate()`-এ `startForeground` টাইপ স্পষ্ট করে (`FOREGROUND_SERVICE_TYPE_SPECIAL_USE`) — Android 14-এ টাইপ না মিললে চালুর সময়েই ক্র্যাশ হতো; BottomNavigationView-এ প্রোগ্রাম্যাটিক সিলেকশন আর লিসেনারকে আলাদা করা (navProgrammatic গার্ড); BootReceiver-এ সার্ভিস চালু try-catch-এ মোড়ানো।
@@ -97,10 +102,10 @@ gradle assembleDebug
 Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.4.1` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.4.2`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.5.0` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.1`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.4.1
-   git push origin v1.4.1
+   git tag v1.5.0
+   git push origin v1.5.0
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
    - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`

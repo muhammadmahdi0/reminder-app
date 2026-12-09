@@ -18,9 +18,15 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.switchmaterial.SwitchMaterial
@@ -49,6 +55,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bottomNav: BottomNavigationView
     private val pages = mutableMapOf<String, View>()
     private var navProgrammatic = false
+
+    private fun isAutoUpdateOn(): Boolean =
+        getSharedPreferences("light_alarm", MODE_PRIVATE)
+            .getBoolean("auto_update", true)
+
+    private fun setAutoUpdateOn(on: Boolean) {
+        getSharedPreferences("light_alarm", MODE_PRIVATE)
+            .edit().putBoolean("auto_update", on).apply()
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val statusTick = object : Runnable {
@@ -93,12 +108,14 @@ class MainActivity : AppCompatActivity() {
             HistoryStore.clear(this)
             refreshHistory()
         }
+        val switchAutoUpdate = findViewById<SwitchMaterial>(R.id.switchAutoUpdate)
+        switchAutoUpdate.isChecked = isAutoUpdateOn()
+        switchAutoUpdate.setOnCheckedChangeListener { _, isChecked ->
+            setAutoUpdateOn(isChecked)
+            if (isChecked) maybeAutoCheckUpdates()
+        }
         findViewById<Button>(R.id.btnCheckUpdate).setOnClickListener {
-            val intent = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("https://github.com/muhammadmahdi0/reminder-app/releases/latest")
-            )
-            startActivity(intent)
+            checkForUpdates(manual = true)
         }
 
         buildColorRow()
@@ -154,6 +171,7 @@ class MainActivity : AppCompatActivity() {
         refreshList()
         refreshHistory()
         handler.post(statusTick)
+        handler.postDelayed({ maybeAutoCheckUpdates() }, 5000)
     }
 
     override fun onResume() {
@@ -348,6 +366,137 @@ class MainActivity : AppCompatActivity() {
         val intent = Intent(this, ReminderService::class.java)
         intent.action = ReminderService.ACTION_STOP
         startServiceSafe(intent)
+    }
+
+    // --- অটো-আপডেট: আর GitHub-এ গিয়ে ইনস্টল করতে হবে না ---
+    // অ্যাপ নিজেই নতুন APK ডাউনলোড করে ইনস্টল প্রম্পট খুলে দেয় — এক ট্যাপে
+    // "ইনস্টল" চাপলেই আপডেট হয়ে যাবে, অ্যালার্ম মুছবে না। (Android নিজে
+    // সাইডলোড করা অ্যাপ চুপচাপ আপডেট করতে দেয় না, তাই একটা ট্যাপ লাগবেই —
+    // Play Store-এর অ্যাপ হলে সেটাও লাগত না। একই সাইনিং কি থাকলে পুরনো
+    // ভার্সনের উপরে বসে; কি বদলে গেলে আনইনস্টল করে আবার ইনস্টল করতে হয়।)
+    private fun currentVersion(): String {
+        return try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+        } catch (_: Exception) {
+            "0"
+        }
+    }
+
+    private fun versionTuple(v: String): List<Int> =
+        v.trim().removePrefix("v").split(".")
+            .mapNotNull { it.toIntOrNull() }
+
+    private fun maybeAutoCheckUpdates() {
+        if (isAutoUpdateOn()) checkForUpdates(manual = false)
+    }
+
+    private fun checkForUpdates(manual: Boolean) {
+        Thread {
+            try {
+                val conn = URL(
+                    "https://api.github.com/repos/muhammadmahdi0/reminder-app/releases/latest"
+                ).openConnection() as HttpURLConnection
+                conn.setRequestProperty("User-Agent", "LightAlarm")
+                conn.connectTimeout = 10000
+                conn.readTimeout = 10000
+                val json = JSONObject(conn.inputStream.bufferedReader().readText())
+                val latest = json.optString("tag_name", "").removePrefix("v")
+                var apkUrl: String? = null
+                val assets = json.optJSONArray("assets")
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val a = assets.getJSONObject(i)
+                        if (a.optString("name") == "LightAlarm.apk") {
+                            apkUrl = a.optString("browser_download_url")
+                            break
+                        }
+                    }
+                }
+                val current = currentVersion()
+                if (latest.isEmpty() || apkUrl.isNullOrEmpty() ||
+                    versionTuple(latest) <= versionTuple(current)
+                ) {
+                    if (manual) {
+                        runOnUiThread {
+                            Toast.makeText(
+                                this, "সর্বশেষ ভার্সনই আছে (v$current)",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                    return@Thread
+                }
+                runOnUiThread { askUpdate(latest, apkUrl) }
+            } catch (_: Exception) {
+                if (manual) {
+                    runOnUiThread {
+                        Toast.makeText(
+                            this, "আপডেট চেক করা যায়নি — ইন্টারনেট দেখুন",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun askUpdate(latest: String, apkUrl: String) {
+        AlertDialog.Builder(this)
+            .setTitle("আপডেট এসেছে")
+            .setMessage(
+                "নতুন ভার্সন v$latest এসেছে (এখন v${currentVersion()})।\n" +
+                    "ডাউনলোড করে ইনস্টল করবেন? ইনস্টল করতে হবে না বলতে " +
+                    "GitHub-এ যেতে হবে না — এক ট্যাপে ইনস্টল হবে।"
+            )
+            .setPositiveButton("ডাউনলোড ও ইনস্টল") { _, _ ->
+                downloadAndInstall(apkUrl)
+            }
+            .setNegativeButton("পরে", null)
+            .show()
+    }
+
+    private fun downloadAndInstall(apkUrl: String) {
+        Toast.makeText(this, "APK ডাউনলোড করা হচ্ছে…", Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val conn = URL(apkUrl).openConnection() as HttpURLConnection
+                conn.setRequestProperty("User-Agent", "LightAlarm")
+                conn.connectTimeout = 15000
+                conn.readTimeout = 120000
+                val file = File(cacheDir, "LightAlarm.apk")
+                conn.inputStream.use { input ->
+                    file.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                runOnUiThread { installApk(file) }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    Toast.makeText(
+                        this, "APK ডাউনলোড করা যায়নি", Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun installApk(file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(
+                this, "$packageName.fileprovider", file
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(
+                this, "ইনস্টল খোলা যায়নি — Releases পেইজ থেকে ডাউনলোড করুন",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun showNow(text: String, color: String) {

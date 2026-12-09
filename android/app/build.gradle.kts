@@ -11,8 +11,23 @@ android {
         applicationId = "com.lightalarm.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.4.1"
+        versionCode = 8
+        versionName = "1.5.0"
+    }
+
+    // রিলিজ সাইনিং: GitHub Secrets-এ কি থাকলে (KEYSTORE_PATH ইত্যাদি)
+    // সেই কি দিয়ে সাইন হবে — একই কি থাকলে পুরনো APK-র উপরে আপডেট বসে।
+    // কি না থাকলে সাইনিং কনফিগ খালি থাকে, তখন workflow debug APK বানায়।
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -22,6 +37,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            val ksPath = System.getenv("KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {
