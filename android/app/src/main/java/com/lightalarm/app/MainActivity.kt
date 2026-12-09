@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
         "#6A1B9A", "#00838F", "#AD1457", "#333333"
     )
     private var selectedColor = "#0E7C5B"
+    private var selectedTextColor = "auto"
 
     private lateinit var etText: EditText
     private lateinit var etMinutes: EditText
@@ -119,6 +120,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         buildColorRow()
+        buildTextColorRow()
 
         findViewById<Button>(R.id.btnOverlayPerm).setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
@@ -152,7 +154,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnAdd).setOnClickListener { addAlarm() }
         findViewById<Button>(R.id.btnPreview).setOnClickListener {
             val text = etText.text.toString().trim().ifEmpty { "প্রিভিউ" }
-            showNow(text, selectedColor)
+            showNow(text, selectedColor, selectedTextColor)
         }
         findViewById<Button>(R.id.btnStartAll).setOnClickListener { startAll() }
         findViewById<Button>(R.id.btnStopAll).setOnClickListener { stopAll() }
@@ -244,6 +246,47 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun buildTextColorRow() {
+        val row = findViewById<LinearLayout>(R.id.textColorRow)
+        row.removeAllViews()
+        for (hex in textColorOptions) {
+            val btn = Button(this).apply {
+                layoutParams = LinearLayout.LayoutParams(96, 96).apply {
+                    setMargins(8, 0, 8, 0)
+                }
+                if (hex == "auto") {
+                    text = "অটো"
+                    setTextColor(getColor(R.color.text))
+                    setBackgroundColor(getColor(R.color.card2))
+                } else {
+                    text = "অ"
+                    setTextColor(
+                        try { ReminderStore.contrastTextColor(hex) }
+                        catch (_: Exception) { Color.WHITE }
+                    )
+                    setBackgroundColor(Color.parseColor(hex))
+                }
+                setOnClickListener {
+                    selectedTextColor = hex
+                    markSelectedTextColor()
+                }
+            }
+            row.addView(btn)
+        }
+        markSelectedTextColor()
+    }
+
+    private fun markSelectedTextColor() {
+        val row = findViewById<LinearLayout>(R.id.textColorRow)
+        for (i in 0 until row.childCount) {
+            val btn = row.getChildAt(i) as? Button ?: continue
+            val hex = textColorOptions.getOrNull(i) ?: continue
+            val selected = hex == selectedTextColor
+            btn.alpha = if (selected) 1.0f else 0.45f
+            btn.text = if (hex == "auto") "অটো" else if (selected) "✓" else "অ"
+        }
+    }
+
     private fun buildColorRow() {
         colorRow.removeAllViews()
         for (hex in presetColors) {
@@ -259,6 +302,7 @@ class MainActivity : AppCompatActivity() {
             btn.setOnClickListener {
                 selectedColor = hex
                 buildColorRow()
+        buildTextColorRow()
             }
             colorRow.addView(btn)
         }
@@ -279,7 +323,8 @@ class MainActivity : AppCompatActivity() {
                 minutes = minutes,
                 color = selectedColor,
                 enabled = true,
-                nextTime = System.currentTimeMillis() + minutes * 60L * 1000
+                nextTime = System.currentTimeMillis() + minutes * 60L * 1000,
+                textColor = selectedTextColor
             )
         )
         ReminderStore.save(this, list)
@@ -300,9 +345,9 @@ class MainActivity : AppCompatActivity() {
                 .setBackgroundColor(Color.parseColor(reminder.color))
             row.findViewById<TextView>(R.id.tvText).text = reminder.text
             val info = if (reminder.enabled) {
-                "প্রতি ${reminder.minutes} মিনিট • পরের বার ${timeFormat.format(Date(reminder.nextTime))} • ✅ চালু"
+                "প্রতি ${reminder.minutes} মিনিট • পরের বার ${timeFormat.format(Date(reminder.nextTime))} • লেখা: ${ReminderStore.textColorName(reminder.textColor)} • ✅ চালু"
             } else {
-                "প্রতি ${reminder.minutes} মিনিট • ⏸ বন্ধ"
+                "প্রতি ${reminder.minutes} মিনিট • লেখা: ${ReminderStore.textColorName(reminder.textColor)} • ⏸ বন্ধ"
             }
             row.findViewById<TextView>(R.id.tvInfo).text = info
             val switch = row.findViewById<SwitchMaterial>(R.id.switchToggle)
@@ -317,7 +362,7 @@ class MainActivity : AppCompatActivity() {
                 startServiceIfNeeded()
             }
             row.findViewById<Button>(R.id.btnShowNow).setOnClickListener {
-                showNow(reminder.text, reminder.color)
+                showNow(reminder.text, reminder.color, reminder.textColor)
             }
             row.findViewById<Button>(R.id.btnDelete).setOnClickListener {
                 list.remove(reminder)
@@ -565,7 +610,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showNow(text: String, color: String) {
+    private fun showNow(text: String, color: String, textColor: String = "auto") {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
             !Settings.canDrawOverlays(this)
         ) {
@@ -576,6 +621,7 @@ class MainActivity : AppCompatActivity() {
         intent.action = ReminderService.ACTION_SHOW_NOW
         intent.putExtra(ReminderService.EXTRA_TEXT, text)
         intent.putExtra(ReminderService.EXTRA_COLOR, color)
+        intent.putExtra(ReminderService.EXTRA_TEXT_COLOR, textColor)
         startServiceSafe(intent)
     }
 }

@@ -30,13 +30,14 @@ class ReminderService : Service() {
         const val ACTION_SHOW_NOW = "SHOW_NOW"
         const val EXTRA_TEXT = "text"
         const val EXTRA_COLOR = "color"
+        const val EXTRA_TEXT_COLOR = "textColor"
         private const val CHANNEL_ID = "light_alarm_channel"
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
-    private val overlayQueue = ArrayDeque<Pair<String, String>>()
+    private val overlayQueue = ArrayDeque<Triple<String, String, Int>>()
     private var running = false
 
     private val tick = object : Runnable {
@@ -91,7 +92,14 @@ class ReminderService : Service() {
             ACTION_SHOW_NOW -> {
                 val text = intent.getStringExtra(EXTRA_TEXT) ?: "সময় হয়েছে"
                 val color = intent.getStringExtra(EXTRA_COLOR) ?: "#0E7C5B"
-                showOverlay(text, color)
+                val tc = intent.getStringExtra(EXTRA_TEXT_COLOR)
+                val textColor = if (tc.isNullOrBlank() || tc == "auto") {
+                    ReminderStore.contrastTextColor(color)
+                } else {
+                    try { Color.parseColor(tc) }
+                    catch (_: Exception) { ReminderStore.contrastTextColor(color) }
+                }
+                showOverlay(text, color, textColor)
                 return START_STICKY
             }
             else -> {
@@ -129,7 +137,7 @@ class ReminderService : Service() {
         var changed = false
         for (r in list) {
             if (r.enabled && now >= r.nextTime) {
-                showOverlay(r.text, r.color)
+                showOverlay(r.text, r.color, ReminderStore.textColorFor(r))
                 HistoryStore.log(this, r.text, r.minutes)
                 r.nextTime = now + r.minutes * 60L * 1000
                 changed = true
@@ -153,9 +161,11 @@ class ReminderService : Service() {
         }.start()
     }
 
-    fun showOverlay(text: String, colorHex: String) {
+    fun showOverlay(text: String, colorHex: String, textColor: Int? = null) {
         if (overlayView != null) {
-            overlayQueue.addLast(text to colorHex)
+            overlayQueue.addLast(
+                Triple(text, colorHex, textColor ?: ReminderStore.contrastTextColor(colorHex))
+            )
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
@@ -184,7 +194,7 @@ class ReminderService : Service() {
         )
         val label = TextView(this)
         label.text = text
-        label.setTextColor(ReminderStore.contrastTextColor(colorHex))
+        label.setTextColor(textColor ?: ReminderStore.contrastTextColor(colorHex))
         label.textSize = 48f
         label.setTypeface(null, android.graphics.Typeface.BOLD)
         label.gravity = Gravity.CENTER
@@ -232,6 +242,6 @@ class ReminderService : Service() {
         } catch (_: Exception) {
         }
         val next = overlayQueue.removeFirstOrNull()
-        if (next != null) showOverlay(next.first, next.second)
+        if (next != null) showOverlay(next.first, next.second, next.third)
     }
 }

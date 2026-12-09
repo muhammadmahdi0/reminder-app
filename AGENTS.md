@@ -16,6 +16,12 @@
 শুধু Python stdlib (tkinter) দিয়ে বানানো, কোনো pip প্যাকেজ লাগে না, ইন্টারনেট লাগে না।
 সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২।
 
+### লেখার রং বাছাই v1.5.3 — প্রতিটা অ্যালার্মে নিজের লেখার রং
+- আগে লেখার রং অটো ছিল — ব্যাকগ্রাউন্ড দেখে সাদা/কালো নিজে বেছে নিত। এখন প্রতিটা অ্যালার্মে লেখার রং আলাদা করে বেছে নেওয়া যায়: **অটো** (আগের মতো), সাদা, কালো, সোনালি, সবুজ, নীল, লাল।
+- Windows: নতুন পেইজে "লেখার রং" সারি (অটো বোতাম + রঙের চিপ) + প্রিভিউতে ওই রংই দেখায়; অ্যালার্ম কার্ডে "লেখা: সোনালি" লেখা থাকে; ওভারলে `text_color_for()` দিয়ে রং নেয়। পুরনো অ্যালার্মে `text_color` না থাকলে "auto" ধরে নেয়। অ্যালার্ম dict-এ নতুন ফিল্ড `text_color`।
+- Android: `Reminder.textColor` (ডিফল্ট "auto"), JSON-এ সেভ হয়; নতুন পেইজে `textColorRow` + `buildTextColorRow()`/`markSelectedTextColor()`; সার্ভিসে `EXTRA_TEXT_COLOR` দিয়ে ওভারলেতে পাঠায়, কিউতে `Triple(text, color, textColor)`; `ReminderStore.textColorFor()` + `textColorName()`।
+- সাবধান: ওভারলেতে রং আর লেখার রং কাছাকাছি হলে লেখা পড়া যাবে না (যেমন সবুজ ব্যাকগ্রাউন্ডে সবুজ লেখা) — তাই "অটো" ডিফল্ট রাখা হয়েছে।
+
 ### রিমোট কনফিগ v1.5.2 — ওয়েবসাইটের মতো ডাটা আপডেট
 - রিপোর `remote-config.json` ফাইলটাই "সার্ভার" — ওটা বদলালেই পরের বার অ্যাপ খুললে নতুন ডাটা চলে আসবে, কোনো ইনস্টল লাগবে না। এখন এতে আছে: `announcement` + `announcement_id` (হোম পেইজে সোনালি কার্ডে দেখায়, "ঠিক আছে" চাপলে আর দেখাবে না — Windows-এ `settings.json`-এ `dismissed_announcement`, Android-এ SharedPreferences-এ) আর `update_check_hours` (অটো-আপডেট চেক কত ঘণ্টা পরপর)।
 - Windows: `fetch_remote_config()` অ্যাপ খোলার ৩ সেকেন্ড পর চলে (ব্যাকগ্রাউন্ড থ্রেড), `%APPDATA%\LightAlarm\remote-config.json`-এ cache রাখে — ইন্টারনেট না থাকলে cache-ই দেখায়।
@@ -111,10 +117,10 @@ gradle assembleDebug
 Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.5.2` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.3`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.5.3` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.4`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.5.2
-   git push origin v1.5.2
+   git tag v1.5.3
+   git push origin v1.5.3
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
    - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`

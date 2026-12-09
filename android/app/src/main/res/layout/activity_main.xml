@@ -255,6 +255,29 @@
                             android:layout_marginTop="8dp"
                             android:orientation="horizontal" />
 
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:text="লেখার রং"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:id="@+id/textColorRow"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="অটো রাখলে ব্যাকগ্রাউন্ডের রং দেখে লেখার রং নিজে বেছে নেবে।"
+                            android:textSize="12sp" />
+
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -407,7 +430,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="বর্তমান ভার্সন: v1.5.2"
+                            android:text="বর্তমান ভার্সন: v1.5.3"
                             android:textColor="@color/muted"
                             android:textSize="13sp" />
 

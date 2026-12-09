@@ -10,7 +10,8 @@ data class Reminder(
     var minutes: Int,
     var color: String,
     var enabled: Boolean,
-    var nextTime: Long
+    var nextTime: Long,
+    var textColor: String = "auto"
 )
 
 object ReminderStore {
@@ -45,7 +46,8 @@ object ReminderStore {
                         nextTime = o.optLong(
                             "nextTime",
                             System.currentTimeMillis() + minutes * 60L * 1000
-                        )
+                        ),
+                        textColor = o.optString("textColor", "auto")
                     )
                 )
             }
@@ -64,10 +66,33 @@ object ReminderStore {
             o.put("color", r.color)
             o.put("enabled", r.enabled)
             o.put("nextTime", r.nextTime)
+            o.put("textColor", r.textColor)
             arr.put(o)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY, arr.toString()).apply()
+    }
+
+    /** অ্যালার্মের লেখার রং — "auto" হলে ব্যাকগ্রাউন্ড দেখে নিজে বেছে নেয়। */
+    fun textColorFor(reminder: Reminder): Int {
+        val chosen = reminder.textColor.ifBlank { "auto" }
+        if (chosen == "auto") return contrastTextColor(reminder.color)
+        return try {
+            android.graphics.Color.parseColor(chosen)
+        } catch (_: Exception) {
+            contrastTextColor(reminder.color)
+        }
+    }
+
+    fun textColorName(value: String): String = when (value) {
+        "auto" -> "অটো"
+        "#FFFFFF" -> "সাদা"
+        "#000000" -> "কালো"
+        "#C9A227" -> "সোনালি"
+        "#0E7C5B" -> "সবুজ"
+        "#1565C0" -> "নীল"
+        "#C62828" -> "লাল"
+        else -> value
     }
 
     fun contrastTextColor(hex: String): Int {

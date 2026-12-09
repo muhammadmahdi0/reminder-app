@@ -69,7 +69,7 @@ if sys.platform == "win32":
         pass
 
 APP_NAME = "হালকা অ্যালার্ম"
-APP_VERSION = "1.5.2"
+APP_VERSION = "1.5.3"
 UPDATE_API_URL = "https://api.github.com/repos/muhammadmahdi0/reminder-app/releases/latest"
 # রিমোট কনফিগ — ওয়েবসাইটের মতো ডাটা: এই ফাইলটা রিপোতে বদলালেই পরের বার
 # অ্যাপ খুললে নতুন ডাটা (ঘোষণা, সেটিংস) চলে আসবে, ইনস্টল লাগবে না
@@ -181,6 +181,32 @@ def contrast_text_color(hex_color):
         return "#ffffff"
 
 
+TEXT_COLOR_PRESETS = [
+    ("auto", "অটো"),
+    ("#FFFFFF", "সাদা"),
+    ("#000000", "কালো"),
+    ("#C9A227", "সোনালি"),
+    ("#0E7C5B", "সবুজ"),
+    ("#1565C0", "নীল"),
+    ("#C62828", "লাল"),
+]
+
+
+def text_color_name(value):
+    for hex_c, name in TEXT_COLOR_PRESETS:
+        if hex_c == value:
+            return name
+    return value or "অটো"
+
+
+def text_color_for(alarm):
+    """অ্যালার্মের লেখার রং — 'auto' হলে ব্যাকগ্রাউন্ড দেখে নিজে বেছে নেয়।"""
+    chosen = (alarm or {}).get("text_color", "auto") or "auto"
+    if chosen == "auto":
+        return contrast_text_color((alarm or {}).get("color", "#0e7c5b"))
+    return chosen
+
+
 def bengali_font(size, bold=False):
     # Windows-এ বাংলা ভাঙার আসল কারণ: Tk-এর ফন্ট খোঁজা (families()) ফ্রোজেন
     # অ্যাপে সবসময় "Nirmala UI" খুঁজে পায় না, তখন ফলব্যাক ফন্ট হয় Segoe UI —
@@ -208,7 +234,7 @@ def _version_tuple(v):
 
 
 class Overlay:
-    def __init__(self, root, text, color, on_close):
+    def __init__(self, root, text, color, on_close, text_color=None):
         self.root = root
         self.on_close = on_close
         self.closed = False
@@ -236,7 +262,8 @@ class Overlay:
                 pass
             fg.focus_set()
             label = tk.Label(
-                fg, text=text, fg=contrast_text_color(color), bg="black",
+                fg, text=text,
+                fg=text_color or contrast_text_color(color), bg="black",
                 font=bengali_font(64, bold=True),
                 wraplength=sw - 120, justify="center",
             )
@@ -254,7 +281,8 @@ class Overlay:
                 pass
             win.focus_set()
             label = tk.Label(
-                win, text=text, fg=contrast_text_color(color), bg=color,
+                win, text=text,
+                fg=text_color or contrast_text_color(color), bg=color,
                 font=bengali_font(64, bold=True),
                 wraplength=sw - 120, justify="center",
             )
@@ -352,6 +380,7 @@ class LightAlarmApp:
         self.current_overlay = None
         self.overlay_queue = []
         self.selected_color = "#0e7c5b"
+        self.selected_text_color = "auto"
         self.tray_icon = None
         _settings = self.load_settings()
         self.theme_name = _settings["theme"]
@@ -442,6 +471,7 @@ class LightAlarmApp:
                     a["enabled"] = bool(a.get("enabled", True))
                     a["minutes"] = int(a.get("minutes", 30))
                     a["color"] = a.get("color", "#0e7c5b")
+                    a["text_color"] = a.get("text_color", "auto") or "auto"
                     a["text"] = str(a.get("text", "")).strip() or "সময় হয়েছে"
                     a["next_time"] = time.time() + a["minutes"] * 60
                 self.alarms = data
@@ -450,6 +480,7 @@ class LightAlarmApp:
                 pass
         self.alarms = [
             {"text": "পানি খান", "minutes": 30, "color": "#0e7c5b",
+             "text_color": "auto",
              "enabled": True, "next_time": time.time() + 30 * 60},
         ]
 
@@ -903,6 +934,33 @@ class LightAlarmApp:
             b.pack(side="left", padx=3)
             self.color_buttons[hex_c] = b
         self._mark_selected_color()
+        tk.Label(form, text="লেখার রং", bg=T["card"], fg=T["muted"],
+                 font=bengali_font(11, bold=True)).pack(anchor="w", pady=(12, 6))
+        text_color_row = tk.Frame(form, bg=T["card"])
+        text_color_row.pack(fill="x")
+        self.text_color_buttons = {}
+        for hex_c, name in TEXT_COLOR_PRESETS:
+            if hex_c == "auto":
+                b = tk.Button(
+                    text_color_row, text="অটো", bg=T["card2"], fg=T["text"],
+                    relief="flat", bd=0, font=bengali_font(11, bold=True),
+                    cursor="hand2", padx=10, pady=4,
+                    command=lambda h=hex_c: self.select_text_color(h),
+                )
+            else:
+                b = tk.Button(
+                    text_color_row, text="●", bg=hex_c,
+                    fg=contrast_text_color(hex_c),
+                    activebackground=hex_c, relief="flat", bd=0,
+                    font=("Segoe UI", 16), cursor="hand2", width=3, pady=2,
+                    command=lambda h=hex_c: self.select_text_color(h),
+                )
+            b.pack(side="left", padx=3)
+            self.text_color_buttons[hex_c] = b
+        self._mark_selected_text_color()
+        tk.Label(form, text="অটো রাখলে ব্যাকগ্রাউন্ডের রং দেখে লেখার রং নিজে বেছে নেবে।",
+                 bg=T["card"], fg=T["muted"],
+                 font=bengali_font(11)).pack(anchor="w", pady=(4, 0))
         tk.Button(form, text="🎨 অন্য রং…", command=self.pick_color,
                   bg=T["card2"], fg=T["text"], relief="flat", bd=0,
                   font=bengali_font(11), cursor="hand2", padx=10, pady=4).pack(
@@ -996,6 +1054,17 @@ class LightAlarmApp:
         self.selected_color = hex_c
         self._mark_selected_color()
 
+    def select_text_color(self, hex_c):
+        self.selected_text_color = hex_c
+        self._mark_selected_text_color()
+
+    def _mark_selected_text_color(self):
+        for hex_c, b in self.text_color_buttons.items():
+            b.configure(
+                highlightbackground="#111111" if hex_c == self.selected_text_color else self.T["border"],
+                highlightthickness=2 if hex_c == self.selected_text_color else 0,
+            )
+
     def toggle_auto_update(self):
         self.auto_update = self.auto_update_var.get()
         self.save_settings()
@@ -1027,6 +1096,7 @@ class LightAlarmApp:
         minutes = max(1, min(1440, minutes))
         self.alarms.append({
             "text": text, "minutes": minutes, "color": self.selected_color,
+            "text_color": self.selected_text_color,
             "enabled": True, "next_time": time.time() + minutes * 60,
         })
         self.save_alarms()
@@ -1036,7 +1106,11 @@ class LightAlarmApp:
 
     def preview_new(self):
         text = self.text_entry.get().strip() or "প্রিভিউ"
-        self.show_overlay(text, self.selected_color)
+        self.show_overlay(
+            text, self.selected_color,
+            text_color_for({"color": self.selected_color,
+                            "text_color": self.selected_text_color}),
+        )
 
     def refresh_list(self):
         T = self.T
@@ -1063,7 +1137,7 @@ class LightAlarmApp:
             tk.Label(top, text=pill_text, bg=pill_bg, fg=pill_fg,
                      font=bengali_font(11, bold=True), padx=10, pady=3).pack(side="right")
             nxt = datetime.fromtimestamp(a["next_time"]).strftime("%H:%M") if a.get("enabled") else "—"
-            tk.Label(inner, text=f"প্রতি {a['minutes']} মিনিট  •  পরের বার {nxt}",
+            tk.Label(inner, text=f"প্রতি {a['minutes']} মিনিট  •  পরের বার {nxt}  •  লেখা: {text_color_name(a.get('text_color', 'auto'))}",
                      bg=T["card"], fg=T["muted"], font=bengali_font(11)).pack(anchor="w", pady=(4, 8))
             btns = tk.Frame(inner, bg=T["card"])
             btns.pack(fill="x")
@@ -1105,7 +1179,7 @@ class LightAlarmApp:
 
     def show_index(self, i):
         a = self.alarms[i]
-        self.show_overlay(a["text"], a["color"])
+        self.show_overlay(a["text"], a["color"], text_color_for(a))
 
     def stop_all(self):
         for a in self.alarms:
@@ -1122,25 +1196,28 @@ class LightAlarmApp:
         self.save_alarms()
         self.refresh_list()
 
-    def show_overlay(self, text, color):
+    def show_overlay(self, text, color, text_color=None):
         if self.current_overlay is not None:
-            self.overlay_queue.append((text, color))
+            self.overlay_queue.append((text, color, text_color))
             return
         play_soft_beep()
-        self.current_overlay = Overlay(self.root, text, color, on_close=self._overlay_closed)
+        self.current_overlay = Overlay(
+            self.root, text, color, on_close=self._overlay_closed,
+            text_color=text_color,
+        )
 
     def _overlay_closed(self):
         self.current_overlay = None
         if self.overlay_queue:
-            text, color = self.overlay_queue.pop(0)
-            self.show_overlay(text, color)
+            text, color, text_color = self.overlay_queue.pop(0)
+            self.show_overlay(text, color, text_color)
 
     def tick(self):
         now = time.time()
         changed = False
         for a in self.alarms:
             if a.get("enabled") and now >= a.get("next_time", now + 60):
-                self.show_overlay(a["text"], a["color"])
+                self.show_overlay(a["text"], a["color"], text_color_for(a))
                 self.log_history(a)
                 a["next_time"] = now + a["minutes"] * 60
                 changed = True
