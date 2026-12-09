@@ -102,10 +102,10 @@ gradle assembleDebug
 Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.5.0` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.1`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.5.1` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.2`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.5.0
-   git push origin v1.5.0
+   git tag v1.5.1
+   git push origin v1.5.1
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
    - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`
@@ -129,4 +129,5 @@ Pip-এর মেশিন Linux, তাই এখানে Windows exe বা�
 - exe / APK রিপোতে কমিট কোরো না — Release-এ যাবে।
 - ট্যাগ ছাড়া শুধু `main` পুশ করলে বিল্ড হয় না — Release চাইলে ট্যাগ দিতেই হবে।
 - Android-এ নতুন অনুমতি লাগলে Manifest + MainActivity-এর অনুমতি বোতাম — দুটোতেই যোগ করো।
+- **workflow-এর `if:`-এ `secrets` ব্যবহার কোরো না।** v1.5.0-তে (2026-12-09) `if: secrets.KEYSTORE_BASE64 != ''` দেওয়ায় GitHub পুরো workflow ফাইল reject করেছিল ("Unrecognized named-value: 'secrets'") — কোনো জবই চলেনি, Release খালি ছিল। Secret-এর গার্ড সবসময় bash-এর ভেতরে দাও, ধাপটা সবসময় চালাও।
 - নতুন ফিচার দিলে README-এর "যা যা করে" অংশটাও আপডেট কোরো, Windows + Android দুই অংশেই।

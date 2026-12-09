@@ -69,7 +69,7 @@ if sys.platform == "win32":
         pass
 
 APP_NAME = "হালকা অ্যালার্ম"
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.1"
 UPDATE_API_URL = "https://api.github.com/repos/muhammadmahdi0/reminder-app/releases/latest"
 
 THEMES = {
