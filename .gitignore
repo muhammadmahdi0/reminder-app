@@ -5,6 +5,8 @@ dist/
 build/
 *.spec
 LightAlarm.exe
+LightAlarm-Setup.exe
+dist-installer/
 LightAlarm.apk
 *.apk
 android/.gradle/

@@ -4,7 +4,13 @@
 
 ## ডাউনলোড
 
-### Windows (সবচেয়ে সহজ)
+### Windows — ইনস্টলার (সবচেয়ে সহজ, সুপারিশ করা)
+
+**[⬇ LightAlarm-Setup.exe ডাউনলোড করুন (সর্বশেষ রিলিজ)](https://github.com/muhammadmahdi0/reminder-app/releases/latest/download/LightAlarm-Setup.exe)**
+
+ডাবল ক্লিক করে ইনস্টল করুন — Start Menu-তে চলে আসবে। অ্যাপ সিস্টেম ট্রে আইকনে থাকবে, উইন্ডো বন্ধ করলেও অ্যালার্ম চলতেই থাকবে। আপনার অ্যালার্ম ও ইতিহাস `%APPDATA%\LightAlarm`-এ সেভ থাকবে — আপডেট বা রি-ইনস্টল করলেও মুছবে না।
+
+### Windows — পোর্টেবল exe
 
 **[⬇ LightAlarm.exe ডাউনলোড করুন (সর্বশেষ রিলিজ)](https://github.com/muhammadmahdi0/reminder-app/releases/latest/download/LightAlarm.exe)**
 
@@ -32,21 +38,26 @@ Python ইনস্টল লাগবে না — ডাউনলোড ক�
 - **মৃদু বিপ:** খুব আস্তে ২ বার ছোট বিপ দেবে — চমকে উঠবেন না
 - **সহজে বন্ধ:** মাউস নাড়ালেই / ক্লিক করলেই / ফোনে টাচ করলেই ওভারলে চলে যাবে
 - **চলতেই থাকবে:** অ্যাপের ভিতর থেকে বন্ধ না করা পর্যন্ত নির্দিষ্ট সময় পরপর আবার আসবে
-- **মনে রাখে:** অ্যালার্মগুলো সেভ থাকে — অ্যাপ বন্ধ করে আবার খুললেও থাকবে (Windows-এ `alarms.json`, ফোনে অ্যাপের ভেতরে)
+- **মনে রাখে:** অ্যালার্মগুলো সেভ থাকে — অ্যাপ বন্ধ করে আবার খুললেও থাকবে (Windows-এ `%APPDATA%\LightAlarm\alarms.json`, ফোনে অ্যাপের ভেতরে)
+- **ইতিহাস (Windows):** কখন কোন অ্যালার্ম বেজেছে, তার তালিকা অ্যাপেই দেখা যায়
+- **সিস্টেম ট্রে (Windows):** উইন্ডো বন্ধ করলে অ্যাপ ট্রে আইকনে লুকিয়ে যায়, ব্যাকগ্রাউন্ডে চলতেই থাকে; ট্রে মেনু থেকে দেখানো / সব চালু / সব বন্ধ / পুরো বন্ধ করা যায়। "Windows চালু হলে অটো চালু হবে" টিক দিলে কম্পিউটার চালু হলেই অ্যাপ চালু হবে
 
 ## চালানো (Windows)
 
-### উপায় ১ — exe দিয়ে (সুপারিশ করা)
+### উপায় ১ — ইনস্টলার দিয়ে (সুপারিশ করা)
+উপরের ডাউনলোড লিংক থেকে `LightAlarm-Setup.exe` নামিয়ে ডাবল ক্লিক করে ইনস্টল করুন। Python লাগবে না।
+
+### উপায় ২ — পোর্টেবল exe দিয়ে
 উপরের ডাউনলোড লিংক থেকে `LightAlarm.exe` নামিয়ে ডাবল ক্লিক করুন। Python লাগবে না।
 
-### উপায় ২ — Python দিয়ে
+### উপায় ৩ — Python দিয়ে
 1. [python.org](https://www.python.org/downloads/) থেকে Python ডাউনলোড করে ইনস্টল করুন — ইনস্টলের সময় **"Add Python to PATH"**-এ টিক দিন
-2. এই ফোল্ডারের `alarm.py`-তে ডাবল ক্লিক করুন, অথবা `run.bat` চালান
+2. এই ফোল্ডারের `alarm.py`-তে ডাবল ক্লিক করুন, অথবা `run.bat` চালান (ট্রে-র জন্য `pip install pystray pillow` লাগবে)
 
-### উপায় ৩ — নিজে exe বানিয়ে
-1. কমান্ড প্রম্পটে: `pip install pyinstaller`
+### উপায় ৪ — নিজে exe + ইনস্টলার বানিয়ে
+1. কমান্ড প্রম্পটে: `pip install pyinstaller pystray pillow`
 2. তারপর `build_exe.bat` চালান
-3. `dist` ফোল্ডারে `LightAlarm.exe` তৈরি হবে — সেটাই ডাবল ক্লিক করে চালাবেন
+3. `dist` ফোল্ডারে `LightAlarm.exe`, আর Inno Setup থাকলে `dist-installer` ফোল্ডারে `LightAlarm-Setup.exe` তৈরি হবে
 
 ## চালানো (Mac / Linux)
 ```bash
@@ -67,10 +78,11 @@ python3 alarm.py
 
 ## টেকনিক্যাল নোট
 
-- Windows: শুধু Python stdlib (tkinter) — কোনো pip প্যাকেজ লাগে না
+- Windows: মূলত Python stdlib (tkinter) — ট্রে আইকনের জন্য `pystray` + Pillow লাগে (exe-তে বান্ডল করা থাকে, আলাদা ইনস্টল লাগে না)
 - Android: নেটিভ Kotlin অ্যাপ (`android/` ফোল্ডারে) — ফোরগ্রাউন্ড সার্ভিস + `TYPE_APPLICATION_OVERLAY`
 - Windows-এ ওভারলের রং ৫০% ট্রান্সপারেন্ট আর লেখা ১০০% অস্বচ্ছ থাকে — দুইটা আলাদা উইন্ডো দিয়ে করা
 - সাউন্ড Windows-এ `winsound.Beep(880 Hz, 180 ms)` x ২, Android-এ `ToneGenerator` (ভলিউম ২৫/১০০), Mac/Linux-এ নরম sine-wave wav (ভলিউম ২৫%)
-- ফাইল: `alarm.py` (Windows মূল অ্যাপ), `alarms.json` (আপনার অ্যালার্মগুলো, অটো তৈরি হয়)
-- নতুন ভার্সনের exe + APK প্রতিবার GitHub Actions-এ বানিয়ে Release-এ দেওয়া হয় — exe/APK রিপোতে কমিট করা হয় না
+- ফাইল: `alarm.py` (Windows মূল অ্যাপ), `%APPDATA%\LightAlarm\alarms.json` + `history.json` (আপনার অ্যালার্ম ও ইতিহাস — ইনস্টলার / আনইনস্টলার ছোঁয় না)
+- ইনস্টলার: Inno Setup (`installer.iss`) — `LightAlarm-Setup.exe`
+- নতুন ভার্সনের exe + ইনস্টলার + APK প্রতিবার GitHub Actions-এ বানিয়ে Release-এ দেওয়া হয় — exe / ইনস্টলার / APK রিপোতে কমিট করা হয় না
 - Android APK বানানো হয় ubuntu রানারের আগেই থাকা Android SDK দিয়ে (JDK 17 + Gradle); v1.1.0-তে আলাদা SDK সেটআপ ধাপে বিল্ড ফেইল করেছিল, v1.1.1-এ সেটা তুলে দেওয়া হয়েছে

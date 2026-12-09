@@ -1,6 +1,6 @@
 name: Build and Release
 
-# v1.1.0 এর মতো ট্যাগ পুশ করলেই Windows exe + Android APK বানিয়ে
+# v1.2.0 এর মতো ট্যাগ পুশ করলেই Windows exe + ইনস্টলার + Android APK বানিয়ে
 # একই Release-এ দেবে। হাতে চালাতে চাইলে: Actions ট্যাব -> Build and Release -> Run workflow
 # (হাতে চালালে শুধু বিল্ড চেক হয়, Release তৈরি হয় না — Release চাইলে ট্যাগই দিতে হবে)
 on:
@@ -23,8 +23,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install PyInstaller
-        run: pip install pyinstaller
+      - name: Install PyInstaller + tray deps
+        run: pip install pyinstaller pystray pillow
 
       - name: Build exe
         run: pyinstaller --onefile --windowed --name LightAlarm alarm.py
@@ -34,11 +34,26 @@ jobs:
           dir dist
           if (-not (Test-Path dist/LightAlarm.exe)) { throw "LightAlarm.exe তৈরি হয়নি" }
 
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build installer
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+          dir dist-installer
+          if (-not (Test-Path dist-installer\LightAlarm-Setup.exe)) { throw "LightAlarm-Setup.exe তৈরি হয়নি" }
+
       - name: Upload exe artifact
         uses: actions/upload-artifact@v4
         with:
           name: LightAlarm-exe
           path: dist/LightAlarm.exe
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LightAlarm-setup
+          path: dist-installer/LightAlarm-Setup.exe
 
   build-android:
     runs-on: ubuntu-latest
@@ -88,6 +103,11 @@ jobs:
         with:
           name: LightAlarm-exe
 
+      - name: Download installer
+        uses: actions/download-artifact@v4
+        with:
+          name: LightAlarm-setup
+
       - name: Download APK
         uses: actions/download-artifact@v4
         with:
@@ -98,11 +118,16 @@ jobs:
         with:
           files: |
             LightAlarm.exe
+            LightAlarm-Setup.exe
             LightAlarm.apk
           body: |
             ## Light Alarm ${{ github.ref_name }}
 
-            ### Windows
+            ### Windows — ইনস্টলার (সুপারিশ করা)
+            **LightAlarm-Setup.exe** — ডাবল ক্লিক করে ইনস্টল করুন। অ্যাপ ট্রে আইকনে থাকবে,
+            অ্যালার্ম ও ইতিহাস `%APPDATA%\LightAlarm`-এ সেভ থাকবে — আপডেট / রি-ইনস্টল করলেও মুছবে না।
+
+            ### Windows — পোর্টেবল exe
             **LightAlarm.exe** — Python ইনস্টল লাগবে না, ডাউনলোড করে ডাবল ক্লিক করলেই চলবে।
 
             ### Android

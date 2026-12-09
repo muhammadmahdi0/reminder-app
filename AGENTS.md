@@ -14,7 +14,14 @@
 
 ### Windows (ডেস্কটপ)
 শুধু Python stdlib (tkinter) দিয়ে বানানো, কোনো pip প্যাকেজ লাগে না, ইন্টারনেট লাগে না।
-সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২। অ্যালার্মগুলো `alarms.json`-এ সেভ থাকে।
+সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২।
+
+### Windows v1.2.0 — ইনস্টলার, ট্রে, ইতিহাস
+- **ইনস্টলার:** Inno Setup (`installer.iss`) — `LightAlarm-Setup.exe`। `C:\Program Files\Light Alarm`-এ ইনস্টল হয়, Start Menu / Desktop শর্টকাট, ঐচ্ছিক স্টার্টআপ টাস্ক।
+- **ডেটা কোথায়:** `%APPDATA%\LightAlarm\alarms.json` + `history.json`। ইনস্টলার / আনইনস্টলার ওই ফোল্ডার ছোঁয় না — আপডেট / রি-ইনস্টল করলেও অ্যালার্ম ও ইতিহাস থেকে যায়। পুরনো ভার্সনের স্ক্রিপ্টের পাশের `alarms.json` একবার অটো মাইগ্রেট হয়।
+- **ইতিহাস:** প্রতিবার অ্যালার্ম বাজলে সময় + লেখা + মিনিট `history.json`-এ লেখা হয় (সর্বশেষ ২০০টা), অ্যাপে "ইতিহাস" অংশে দেখা যায়, মুছা যায়।
+- **ট্রে:** `pystray` + Pillow দিয়ে সিস্টেম ট্রে আইকন। X চাপলে অ্যাপ বন্ধ হয় না — ট্রে-তে লুকিয়ে যায়, ব্যাকগ্রাউন্ডে চলতেই থাকে। ট্রে মেনু: দেখান / সব চালু / সব বন্ধ / বের হোন। pystray না থাকলে ট্রে ছাড়াই চলে, X চাপলে মিনিমাইজ হয়।
+- **স্টার্টআপ:** অ্যাপের চেকবক্স বা ইনস্টলারের স্টার্টআপ টাস্ক — Registry `HKCU\...\Run\LightAlarm`-এ লেখে।
 
 ### Android (ফোন)
 নেটিভ Kotlin অ্যাপ, `android/` ফোল্ডারে। কোনো বাড়তি লাইব্রেরি নেই (শুধু androidx.core)।
@@ -29,7 +36,7 @@
 
 1. **সব মডিফিকেশন এখানেই পুশ করতে হবে** — `git@github.com:muhammadmahdi0/reminder-app.git`, `main` ব্রাঞ্চ। অন্য কোথাও নয়।
 2. **প্রতি কমিটের আগে AGENTS.md ও README.md — দুটোই আপডেট করতে হবে।** ফিচার বদলালে README-এর ফিচার/ব্যবহার অংশ, আর নিয়ম/বিল্ড/রিলিজ বদলালে AGENTS.md — দুটোতেই লিখতে হবে। কোনো পারমিশন চাইতে হবে না, সরাসরি পুশ।
-3. **exe / APK কখনো রিপোতে কমিট করা যাবে না।** `LightAlarm.exe` ও `LightAlarm.apk` `.gitignore`-এ আছে। দুটোই শুধু GitHub **Release**-এ যাবে (নিচে দেখুন)।
+3. **exe / ইনস্টলার / APK কখনো রিপোতে কমিট করা যাবে না।** `LightAlarm.exe`, `LightAlarm-Setup.exe` ও `LightAlarm.apk` `.gitignore`-এ আছে। সবই শুধু GitHub **Release**-এ যাবে (নিচে দেখুন)।
 4. Windows + Android — দুটোই সমান গুরুত্বপূর্ণ। একটায় ফিচার বদলালে অন্যটায়ও একই ফিচার আনার চেষ্টা করো।
 
 ## ফাইল
@@ -44,9 +51,10 @@
 - `README.md` — ব্যবহারকারীর জন্য নিয়ম
 - `AGENTS.md` — এই ফাইল, এজেন্টের জন্য নিয়ম
 - `run.bat` — Windows-এ Python দিয়ে চালানো
-- `build_exe.bat` — লোকাল মেশিনে exe বানানো
-- `.github/workflows/build-release.yml` — ট্যাগ পুশ করলে Windows exe + Android APK বানিয়ে একই Release-এ দেয়
-- `alarms.json` — ব্যবহারকারীর অ্যালার্ম (অটো তৈরি হয়, রিপোতে ওঠে না)
+- `build_exe.bat` — লোকাল মেশিনে exe + ইনস্টলার বানানো
+- `installer.iss` — Inno Setup ইনস্টলার স্ক্রিপ্ট (LightAlarm-Setup.exe)
+- `.github/workflows/build-release.yml` — ট্যাগ পুশ করলে Windows exe + ইনস্টলার + Android APK বানিয়ে একই Release-এ দেয়
+- `%APPDATA%\LightAlarm\alarms.json` + `history.json` — ব্যবহারকারীর অ্যালার্ম ও ইতিহাস (অটো তৈরি হয়, রিপোতে ওঠে না)
 
 ## লোকালে চালানো / বিল্ড
 
@@ -56,10 +64,10 @@ run.bat
 :: অথবা
 python alarm.py
 
-:: Windows exe বানানো (লোকালে)
-pip install pyinstaller
+:: Windows exe + ইনস্টলার বানানো (লোকালে, Inno Setup থাকলে)
+pip install pyinstaller pystray pillow
 build_exe.bat
-:: dist\LightAlarm.exe তৈরি হবে
+:: dist\LightAlarm.exe + dist-installer\LightAlarm-Setup.exe তৈরি হবে
 ```
 
 ```bash
@@ -69,21 +77,22 @@ gradle assembleDebug
 # android/app/build/outputs/apk/debug/app-debug.apk তৈরি হবে
 ```
 
-## রিলিজ (exe + APK) — এটাই অফিসিয়াল পথ
+## রিলিজ (exe + ইনস্টলার + APK) — এটাই অফিসিয়াল পথ
 
-Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + APK দুটোই বানায় GitHub Actions:
+Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.1.0` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.1.1`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.2.0` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.2.1`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.1.0
-   git push origin v1.1.0
+   git tag v1.2.0
+   git push origin v1.2.0
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
-   - `build-windows`: Python 3.12 + PyInstaller দিয়ে `LightAlarm.exe`
+   - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`
    - `build-android`: JDK 17 + Android SDK + Gradle দিয়ে `LightAlarm.apk` (debug APK, সাইন করা নয় — সরাসরি ইনস্টল করা যায়)
-   - `release`: দুটো ফাইলই ঐ ট্যাগের **Release**-এ আপলোড করে
+   - `release`: তিনটা ফাইলই ঐ ট্যাগের **Release**-এ আপলোড করে
 4. Actions ট্যাবে তিনটা জবেই সবুজ টিক দেখে নাও, তারপর Releases থেকে ডাউনলোড লিংক দাও:
+   - ইনস্টলার: `https://github.com/muhammadmahdi0/reminder-app/releases/latest/download/LightAlarm-Setup.exe`
    - exe: `https://github.com/muhammadmahdi0/reminder-app/releases/latest/download/LightAlarm.exe`
    - APK: `https://github.com/muhammadmahdi0/reminder-app/releases/latest/download/LightAlarm.apk`
 5. হাতে চালাতে চাইলে: Actions ট্যাব → Build and Release → Run workflow (তবে এতে Release তৈরি হয় না, শুধু বিল্ড চেক হয় — Release চাইলে ট্যাগই দিতে হবে)।
