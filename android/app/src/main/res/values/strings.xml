@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">হালকা অ্যালার্ম</string>
+    <string name="title">🔔 হালকা অ্যালার্ম</string>
+    <string name="subtitle">নির্দিষ্ট সময় পরপর স্ক্রিনে লেখা ভেসে উঠবে • মৃদু বিপ • টাচ করলেই চলে যাবে</string>
+    <string name="new_alarm">নতুন অ্যালার্ম</string>
+    <string name="hint_text">লেখা — যেমন: পানি খান</string>
+    <string name="hint_minutes">প্রতি কত মিনিট পরপর</string>
+    <string name="pick_color">রং বেছে নিন:</string>
+    <string name="add">➕ যোগ করুন</string>
+    <string name="preview">👁 প্রিভিউ দেখুন</string>
+    <string name="your_alarms">আপনার অ্যালার্মগুলো</string>
+    <string name="start_all">▶ সব চালু</string>
+    <string name="stop_all">⏹ সব বন্ধ</string>
+    <string name="overlay_permission">১. ওভারলে অনুমতি দিন</string>
+    <string name="battery_permission">২. ব্যাটারি অপটিমাইজেশন থেকে বাদ দিন</string>
+    <string name="tip">টিপস: ওভারলে এলে স্ক্রিনে একবার টাচ করলেই চলে যাবে। অ্যালার্ম বন্ধ না করা পর্যন্ত নির্দিষ্ট সময় পরপর আবার আসবে।</string>
+    <string name="service_running">Light Alarm চলছে — পরের অ্যালার্মের জন্য অপেক্ষা করছে</string>
+    <string name="need_overlay_perm">ওভারলে দেখাতে প্রথমে অনুমতি দিন</string>
+    <string name="enter_text">অ্যালার্মের লেখাটা লিখুন</string>
+</resources>

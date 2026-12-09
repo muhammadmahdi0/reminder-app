@@ -5,3 +5,9 @@ dist/
 build/
 *.spec
 LightAlarm.exe
+LightAlarm.apk
+*.apk
+android/.gradle/
+android/app/build/
+android/local.properties
+*.keystore

@@ -1,0 +1,278 @@
+package com.lightalarm.app
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class MainActivity : Activity() {
+
+    private val presetColors = listOf(
+        "#0E7C5B", "#1565C0", "#C62828", "#EF6C00",
+        "#6A1B9A", "#00838F", "#AD1457", "#333333"
+    )
+    private var selectedColor = "#0E7C5B"
+
+    private lateinit var etText: EditText
+    private lateinit var etMinutes: EditText
+    private lateinit var colorRow: LinearLayout
+    private lateinit var listContainer: LinearLayout
+    private lateinit var tvStatus: TextView
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val statusTick = object : Runnable {
+        override fun run() {
+            refreshStatus()
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        etText = findViewById(R.id.etText)
+        etMinutes = findViewById(R.id.etMinutes)
+        colorRow = findViewById(R.id.colorRow)
+        listContainer = findViewById(R.id.listContainer)
+        tvStatus = findViewById(R.id.tvStatus)
+
+        buildColorRow()
+
+        findViewById<Button>(R.id.btnOverlayPerm).setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                !Settings.canDrawOverlays(this)
+            ) {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            } else {
+                Toast.makeText(this, "ওভারলে অনুমতি দেওয়া আছে", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        findViewById<Button>(R.id.btnBattery).setOnClickListener {
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                intent.data = Uri.parse("package:$packageName")
+                try {
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(this, "সেটিংস থেকে ব্যাটারি অপটিমাইজেশন বন্ধ করুন", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                Toast.makeText(this, "ব্যাটারি অপটিমাইজেশন থেকে বাদ দেওয়া আছে", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        findViewById<Button>(R.id.btnAdd).setOnClickListener { addAlarm() }
+        findViewById<Button>(R.id.btnPreview).setOnClickListener {
+            val text = etText.text.toString().trim().ifEmpty { "প্রিভিউ" }
+            showNow(text, selectedColor)
+        }
+        findViewById<Button>(R.id.btnStartAll).setOnClickListener { startAll() }
+        findViewById<Button>(R.id.btnStopAll).setOnClickListener { stopAll() }
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1
+                )
+            }
+        }
+
+        refreshList()
+        handler.post(statusTick)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshList()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(statusTick)
+        super.onDestroy()
+    }
+
+    private fun buildColorRow() {
+        colorRow.removeAllViews()
+        for (hex in presetColors) {
+            val btn = Button(this)
+            val params = LinearLayout.LayoutParams(0, 110, 1f)
+            params.marginEnd = 8
+            btn.layoutParams = params
+            val drawable = GradientDrawable()
+            drawable.setColor(Color.parseColor(hex))
+            drawable.cornerRadius = 24f
+            if (hex == selectedColor) {
+                drawable.setStroke(6, Color.BLACK)
+            }
+            btn.background = drawable
+            btn.text = ""
+            btn.setOnClickListener {
+                selectedColor = hex
+                buildColorRow()
+            }
+            colorRow.addView(btn)
+        }
+    }
+
+    private fun addAlarm() {
+        val text = etText.text.toString().trim()
+        if (text.isEmpty()) {
+            Toast.makeText(this, getString(R.string.enter_text), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val minutes = etMinutes.text.toString().toIntOrNull()?.coerceIn(1, 1440) ?: 30
+        val list = ReminderStore.load(this)
+        list.add(
+            Reminder(
+                id = System.currentTimeMillis(),
+                text = text,
+                minutes = minutes,
+                color = selectedColor,
+                enabled = true,
+                nextTime = System.currentTimeMillis() + minutes * 60L * 1000
+            )
+        )
+        ReminderStore.save(this, list)
+        etText.setText("")
+        refreshList()
+        startServiceIfNeeded()
+    }
+
+    private fun refreshList() {
+        listContainer.removeAllViews()
+        val list = ReminderStore.load(this)
+        val inflater = LayoutInflater.from(this)
+        val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+        for (reminder in list) {
+            val row = inflater.inflate(R.layout.item_reminder, listContainer, false)
+            row.findViewById<View>(R.id.colorDot)
+                .setBackgroundColor(Color.parseColor(reminder.color))
+            row.findViewById<TextView>(R.id.tvText).text = reminder.text
+            val info = if (reminder.enabled) {
+                "প্রতি ${reminder.minutes} মিনিট • পরের বার ${timeFormat.format(Date(reminder.nextTime))} • ✅ চালু"
+            } else {
+                "প্রতি ${reminder.minutes} মিনিট • ⏸ বন্ধ"
+            }
+            row.findViewById<TextView>(R.id.tvInfo).text = info
+            row.findViewById<Button>(R.id.btnToggle).apply {
+                text = if (reminder.enabled) "⏸ বন্ধ" else "▶ চালু"
+                setOnClickListener {
+                    reminder.enabled = !reminder.enabled
+                    if (reminder.enabled) {
+                        reminder.nextTime = System.currentTimeMillis() + reminder.minutes * 60L * 1000
+                    }
+                    ReminderStore.save(this@MainActivity, list)
+                    refreshList()
+                    startServiceIfNeeded()
+                }
+            }
+            row.findViewById<Button>(R.id.btnShowNow).setOnClickListener {
+                showNow(reminder.text, reminder.color)
+            }
+            row.findViewById<Button>(R.id.btnDelete).setOnClickListener {
+                list.remove(reminder)
+                ReminderStore.save(this@MainActivity, list)
+                refreshList()
+            }
+            listContainer.addView(row)
+        }
+    }
+
+    private fun refreshStatus() {
+        val list = ReminderStore.load(this).filter { it.enabled }
+        if (list.isEmpty()) {
+            tvStatus.text = "সব অ্যালার্ম বন্ধ আছে।"
+            return
+        }
+        val next = list.minByOrNull { it.nextTime } ?: return
+        val diff = maxOf(0, next.nextTime - System.currentTimeMillis())
+        val mins = diff / 60000
+        val secs = (diff % 60000) / 1000
+        tvStatus.text = "পরের অ্যালার্ম: “${next.text}” — ${mins} মিনিট ${secs} সেকেন্ড পর"
+    }
+
+    private fun startServiceIfNeeded() {
+        val list = ReminderStore.load(this)
+        if (list.any { it.enabled }) {
+            val intent = Intent(this, ReminderService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        }
+    }
+
+    private fun startAll() {
+        val list = ReminderStore.load(this)
+        for (r in list) {
+            r.enabled = true
+            r.nextTime = System.currentTimeMillis() + r.minutes * 60L * 1000
+        }
+        ReminderStore.save(this, list)
+        refreshList()
+        startServiceIfNeeded()
+    }
+
+    private fun stopAll() {
+        val list = ReminderStore.load(this)
+        for (r in list) r.enabled = false
+        ReminderStore.save(this, list)
+        refreshList()
+        val intent = Intent(this, ReminderService::class.java)
+        intent.action = ReminderService.ACTION_STOP
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+    }
+
+    private fun showNow(text: String, color: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            !Settings.canDrawOverlays(this)
+        ) {
+            Toast.makeText(this, getString(R.string.need_overlay_perm), Toast.LENGTH_LONG).show()
+            return
+        }
+        val intent = Intent(this, ReminderService::class.java)
+        intent.action = ReminderService.ACTION_SHOW_NOW
+        intent.putExtra(ReminderService.EXTRA_TEXT, text)
+        intent.putExtra(ReminderService.EXTRA_COLOR, color)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+    }
+}
