@@ -72,6 +72,15 @@ class MainActivity : AppCompatActivity() {
             .edit().putBoolean("auto_update", on).apply()
     }
 
+    private fun isSoundOn(): Boolean =
+        getSharedPreferences("light_alarm", MODE_PRIVATE)
+            .getBoolean("sound_on", true)
+
+    private fun setSoundOn(on: Boolean) {
+        getSharedPreferences("light_alarm", MODE_PRIVATE)
+            .edit().putBoolean("sound_on", on).apply()
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private val statusTick = object : Runnable {
         override fun run() {
@@ -120,6 +129,11 @@ class MainActivity : AppCompatActivity() {
         switchAutoUpdate.setOnCheckedChangeListener { _, isChecked ->
             setAutoUpdateOn(isChecked)
             if (isChecked) maybeAutoCheckUpdates()
+        }
+        val switchSound = findViewById<SwitchMaterial>(R.id.switchSound)
+        switchSound.isChecked = isSoundOn()
+        switchSound.setOnCheckedChangeListener { _, isChecked ->
+            setSoundOn(isChecked)
         }
         findViewById<Button>(R.id.btnCheckUpdate).setOnClickListener {
             checkForUpdates(manual = true)

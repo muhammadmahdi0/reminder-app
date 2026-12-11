@@ -16,6 +16,11 @@
 শুধু Python stdlib (tkinter) দিয়ে বানানো, কোনো pip প্যাকেজ লাগে না, ইন্টারনেট লাগে না।
 সাউন্ড: `winsound.Beep(880 Hz, 180 ms)` x ২।
 
+### সাউন্ড টগল v1.5.6 — বিপ সাউন্ড অন/অফ
+- সেটিংস পেইজে "🔔 অ্যালার্মে বিপ সাউন্ড হবে" টগল — বন্ধ করলে ওভারলে আসবে নীরবে (লেখা + রং ঠিক থাকবে, শুধু বিপ বাজবে না)। ডিফল্ট চালু।
+- Windows: চেকবক্স, `settings.json`-এ `sound_on`; `show_overlay()`-এ `if self.sound_on: play_soft_beep()`।
+- Android: `SwitchMaterial` (`switchSound`), SharedPreferences-এ `sound_on`; `ReminderService.playSoftBeep()` শুরুতেই চেক করে ফিরে যায়।
+
 ### নাম + আইকন v1.5.5 — অ্যাপের নাম ইংলিশে, নতুন আইকন
 - অ্যাপের নাম এখন সব জায়গায় ইংলিশে **"Light Alarm"** — Windows উইন্ডো টাইটেল/সাইডবার/ট্রে (`APP_NAME`), Android লঞ্চার নাম (`app_name`) + হেডার (`title`) + নোটিফিকেশন। অ্যাপের ভেতরের বাকি লেখা আগের মতো বাংলাতেই আছে।
 - আইকন: গাঢ় সবুজ (#124F36) গোল-চৌকো ব্যাকগ্রাউন্ডে সোনালি অ্যালার্ম ঘড়ি + ঘণ্টা। মাস্টার `icon.png` (1024, স্বচ্ছ কোনা) + `icon.ico` (16–256, ৭ সাইজ) রিপো রুটে — কমিট করা হয় (সোর্স অ্যাসেট, বিল্ড আউটপুট নয়)।
@@ -127,10 +132,10 @@ gradle assembleDebug
 Pip-এর মেশিন Linux, তাই এখানে Windows exe বানানো যায় না। exe + ইনস্টলার + APK বানায় GitHub Actions:
 
 1. কোড বদলে কমিট + `main`-এ পুশ করো।
-2. ভার্সন ট্যাগ দাও, যেমন `v1.5.5` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.6`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
+2. ভার্সন ট্যাগ দাও, যেমন `v1.5.6` — ছোট ফিক্স হলে প্যাচ বাড়াও (`v1.5.7`)। Windows আর Android-এর ভার্সন একসাথেই বাড়ে।
    ```bash
-   git tag v1.5.5
-   git push origin v1.5.5
+   git tag v1.5.6
+   git push origin v1.5.6
    ```
 3. `.github/workflows/build-release.yml` চলবে — তিনটা জব:
    - `build-windows`: Python 3.12 + PyInstaller (pystray + Pillow সহ) দিয়ে `LightAlarm.exe`, তারপর Inno Setup (choco) দিয়ে `LightAlarm-Setup.exe`

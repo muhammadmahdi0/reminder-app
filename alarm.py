@@ -69,7 +69,7 @@ if sys.platform == "win32":
         pass
 
 APP_NAME = "Light Alarm"
-APP_VERSION = "1.5.5"
+APP_VERSION = "1.5.6"
 UPDATE_API_URL = "https://api.github.com/repos/muhammadmahdi0/reminder-app/releases/latest"
 # রিমোট কনফিগ — ওয়েবসাইটের মতো ডাটা: এই ফাইলটা রিপোতে বদলালেই পরের বার
 # অ্যাপ খুললে নতুন ডাটা (ঘোষণা, সেটিংস) চলে আসবে, ইনস্টল লাগবে না
@@ -397,6 +397,7 @@ class LightAlarmApp:
         _settings = self.load_settings()
         self.theme_name = _settings["theme"]
         self.auto_update = _settings["auto_update"]
+        self.sound_on = _settings["sound_on"]
         self.dismissed_announcement = _settings["dismissed_announcement"]
         self.remote_config = {}
         self._last_update_check = 0.0
@@ -426,7 +427,8 @@ class LightAlarmApp:
         return THEMES[self.theme_name]
 
     def load_settings(self):
-        data = {"theme": "light", "auto_update": True, "dismissed_announcement": ""}
+        data = {"theme": "light", "auto_update": True, "sound_on": True,
+                "dismissed_announcement": ""}
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -435,6 +437,8 @@ class LightAlarmApp:
                     data["theme"] = saved["theme"]
                 if isinstance(saved.get("auto_update"), bool):
                     data["auto_update"] = saved["auto_update"]
+                if isinstance(saved.get("sound_on"), bool):
+                    data["sound_on"] = saved["sound_on"]
                 if isinstance(saved.get("dismissed_announcement"), str):
                     data["dismissed_announcement"] = saved["dismissed_announcement"]
         except Exception:
@@ -446,6 +450,7 @@ class LightAlarmApp:
             with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
                 json.dump(
                     {"theme": self.theme_name, "auto_update": self.auto_update,
+                     "sound_on": self.sound_on,
                      "dismissed_announcement": self.dismissed_announcement},
                     f, ensure_ascii=False,
                 )
@@ -1010,13 +1015,21 @@ class LightAlarmApp:
         T = self.T
         page = tk.Frame(self.content, bg=T["bg"])
         self.pages["settings"] = page
-        self._page_title(page, "সেটিংস", "থিম, স্টার্টআপ আর আপডেট")
+        self._page_title(page, "সেটিংস", "থিম, সাউন্ড, স্টার্টআপ আর আপডেট")
         _, card = self._card(page)
         tk.Label(card, text="থিম", bg=T["card"], fg=T["text"],
                  font=bengali_font(13, bold=True)).pack(anchor="w")
         self._btn(card, "🌙  ডার্ক মোড" if self.theme_name == "light" else "☀️  লাইট মোড",
                   self.toggle_theme, bg=T["card2"], fg=T["text"]).pack(
                       anchor="w", pady=(8, 0))
+        self.sound_var = tk.BooleanVar(value=self.sound_on)
+        tk.Checkbutton(
+            card, text="🔔 অ্যালার্মে বিপ সাউন্ড হবে",
+            variable=self.sound_var, command=self.toggle_sound,
+            bg=T["card"], fg=T["text"], selectcolor=T["card"],
+            activebackground=T["card"], font=bengali_font(12),
+            cursor="hand2",
+        ).pack(anchor="w", pady=(12, 0))
         if HAS_WINREG:
             self.startup_var = tk.BooleanVar(value=is_startup_enabled())
             tk.Checkbutton(
@@ -1076,6 +1089,10 @@ class LightAlarmApp:
                 highlightbackground="#111111" if hex_c == self.selected_text_color else self.T["border"],
                 highlightthickness=2 if hex_c == self.selected_text_color else 0,
             )
+
+    def toggle_sound(self):
+        self.sound_on = self.sound_var.get()
+        self.save_settings()
 
     def toggle_auto_update(self):
         self.auto_update = self.auto_update_var.get()
@@ -1212,7 +1229,8 @@ class LightAlarmApp:
         if self.current_overlay is not None:
             self.overlay_queue.append((text, color, text_color))
             return
-        play_soft_beep()
+        if self.sound_on:
+            play_soft_beep()
         self.current_overlay = Overlay(
             self.root, text, color, on_close=self._overlay_closed,
             text_color=text_color,

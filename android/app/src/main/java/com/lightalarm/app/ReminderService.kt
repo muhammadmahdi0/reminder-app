@@ -148,6 +148,9 @@ class ReminderService : Service() {
 
     // মৃদু বিপ — ভলিউম কম (ToneGenerator-এ 25/100), 880 Hz-এর মতো ছোট বিপ x 2
     private fun playSoftBeep() {
+        if (!getSharedPreferences("light_alarm", MODE_PRIVATE)
+                .getBoolean("sound_on", true)
+        ) return
         Thread {
             try {
                 val tone = ToneGenerator(AudioManager.STREAM_ALARM, 25)
